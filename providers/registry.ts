@@ -134,6 +134,36 @@ import {
 } from "./minimax/oauth";
 import { normalizeUsageSnapshot as normalizeMinimaxUsage } from "./minimax/normalize";
 import { clearProfileSettings as clearMinimaxSettings } from "./minimax/credentials";
+import * as WorkbuddyAccounts from "./workbuddy/accounts";
+import {
+  fetchUsage as fetchWorkbuddyUsage,
+  getCachedUsage as getWorkbuddyCache,
+  clearUsageCache as clearWorkbuddyCache,
+} from "./workbuddy/api";
+import {
+  startWorkbuddyLogin,
+  completeWorkbuddyLogin,
+  clearPendingOAuth as clearWorkbuddyPending,
+  getPendingOAuthProfileId as getWorkbuddyPending,
+  hasPendingOAuth as hasWorkbuddyPending,
+} from "./workbuddy/oauth";
+import { normalizeUsageSnapshot as normalizeWorkbuddyUsage } from "./workbuddy/normalize";
+import { clearProfileSettings as clearWorkbuddySettings } from "./workbuddy/widget-settings";
+import * as DeepseekAccounts from "./deepseek/accounts";
+import {
+  fetchUsage as fetchDeepseekUsage,
+  getCachedUsage as getDeepseekCache,
+  clearUsageCache as clearDeepseekCache,
+} from "./deepseek/api";
+import {
+  startDeepseekLogin,
+  completeDeepseekLogin,
+  clearPendingAuth as clearDeepseekPending,
+  getPendingAuthProfileId as getDeepseekPending,
+  hasPendingAuth as hasDeepseekPending,
+} from "./deepseek/auth";
+import { normalizeUsageSnapshot as normalizeDeepseekUsage } from "./deepseek/normalize";
+import { clearWidgetSettings as clearDeepseekSettings } from "./deepseek/widget-settings";
 import type { ProviderId } from "../models";
 import type { ProviderCore } from "./contracts";
 
@@ -335,6 +365,50 @@ export const PROVIDER_REGISTRY = {
       clearCache: clearMinimaxCache,
     },
     clearSettings: clearMinimaxSettings,
+  },
+  workbuddy: {
+    ...ACCOUNT_PROVIDERS.workbuddy,
+    ensure: WorkbuddyAccounts.ensureAccountMigration,
+    create: WorkbuddyAccounts.createAccount,
+    remove: WorkbuddyAccounts.deleteAccount,
+    auth: {
+      start: startWorkbuddyLogin,
+      complete: completeWorkbuddyLogin,
+      clearPending: clearWorkbuddyPending,
+      pendingId: getWorkbuddyPending,
+      hasPending: hasWorkbuddyPending,
+    },
+    usage: {
+      fetch: fetchWorkbuddyUsage,
+      cache: (profileId: string) => {
+        const snapshot = getWorkbuddyCache(profileId);
+        return snapshot ? normalizeWorkbuddyUsage(snapshot) : null;
+      },
+      clearCache: clearWorkbuddyCache,
+    },
+    clearSettings: clearWorkbuddySettings,
+  },
+  deepseek: {
+    ...ACCOUNT_PROVIDERS.deepseek,
+    ensure: DeepseekAccounts.ensureAccountMigration,
+    create: DeepseekAccounts.createAccount,
+    remove: DeepseekAccounts.deleteAccount,
+    auth: {
+      start: startDeepseekLogin,
+      complete: completeDeepseekLogin,
+      clearPending: clearDeepseekPending,
+      pendingId: getDeepseekPending,
+      hasPending: hasDeepseekPending,
+    },
+    usage: {
+      fetch: fetchDeepseekUsage,
+      cache: (profileId: string) => {
+        const snapshot = getDeepseekCache(profileId);
+        return snapshot ? normalizeDeepseekUsage(snapshot) : null;
+      },
+      clearCache: clearDeepseekCache,
+    },
+    clearSettings: clearDeepseekSettings,
   },
 } satisfies Record<ProviderId, ProviderCore>;
 

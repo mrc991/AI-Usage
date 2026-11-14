@@ -1,4 +1,5 @@
 import { AuthorizationCheckDeferred } from "../services/auth-single-check";
+import { AuthorizationCancelError } from "../services/auth-coordinator";
 import {
   Button,
   HStack,
@@ -19,10 +20,8 @@ import {
   isAuthorizationInputRejectedError,
 } from "../services/auth-errors";
 import { PROVIDERS, type ProviderId } from "../models";
-import { parseConsoleAuthChoice } from "../providers/console-auth-choice";
 import {
   authCoordinator,
-  cachedPlanLabel,
   cachedUsageWindows,
   deleteAuthorizedAccount,
   isAuthorized,
@@ -35,7 +34,7 @@ import {
   RELOAD_MINUTE_LABELS,
   RELOAD_MINUTE_OPTIONS,
   setAppReloadMinutes,
-  setMaskUsageCardEmail,
+  setMaskUsageCardIdentity,
   setWidgetChromeStyle,
   snapReloadMinutes,
   type BackgroundThemeId,
@@ -49,11 +48,11 @@ import {
 } from "../components/GlassList";
 import { AuthSheetView } from "../components/AuthSheetView";
 import { PageBackground } from "../components/PageBackground";
-import { ProviderLogo } from "../components/ProviderLogo";
 import { buildPageToolbar } from "../components/PageToolbar";
 import { CURRENT_VERSION } from "../changelog";
 import { ChangelogPage } from "./ChangelogPage";
 import { AccountDetailPage } from "./AccountDetailPage";
+import { AccountsSettingsPage } from "./AccountsSettingsPage";
 import { DashboardWidgetSettingsPage } from "./DashboardWidgetSettingsPage";
 import { LogPage } from "./LogPage";
 import type { AuthSheet } from "../models";
@@ -63,10 +62,6 @@ import {
   setDashboardWidgetDisplayPreferences,
 } from "../services/dashboard-widget-prefs";
 import { requestWidgetReloadAfterStorage } from "../services/widgets";
-import {
-  isAccountShownInOverview,
-  setAccountShownInOverview,
-} from "../services/app-overview-prefs";
 import {
   runBackupExportFlow,
   runBackupImportFlow,
@@ -96,6 +91,7 @@ type SelectedDestination =
         planLabel?: string | null;
       };
     }
+  | { kind: "accounts" }
   | { kind: "dashboardWidget" }
   | { kind: "log" }
   | { kind: "changelog" };
@@ -129,6 +125,7 @@ export function SettingsPage(props: {
   const [selectedDestination, setSelectedDestination] =
     useState<SelectedDestination | null>(null);
   const [busy, setBusy] = useState(false);
+  const [completing, setCompleting] = useState(false);
   const [dashboardParameterCopied, setDashboardParameterCopied] =
     useState(false);
   const settings = getAppDisplaySettings();
@@ -154,6 +151,7 @@ export function SettingsPage(props: {
       revision === authView.revision &&
       authCoordinator.isCurrent(target);
     setBusy(true);
+    setCompleting(true);
     setSheet({ ...target, status: "正在完成连接…" });
     try {
       await authCoordinator.complete(target);
@@ -177,6 +175,7 @@ export function SettingsPage(props: {
       if (authView.active && revision === authView.revision) {
         authView.running = false;
         setBusy(false);
+        setCompleting(false);
       }
     }
   }
@@ -185,62 +184,32 @@ export function SettingsPage(props: {
     provider: ProviderId,
     profileId?: string,
     restartSheet?: AuthSheet,
+    region?: "intl" | "cn",
   ) {
     if (busy || authView.running) return;
     const revision = ++authView.revision;
     authView.running = true;
+    setCompleting(false);
     const current = () => authView.active && revision === authView.revision;
     setBusy(true);
     try {
       const pendingSheet = restartSheet ? null : authCoordinator.resume();
       if (pendingSheet) {
         setSheet(pendingSheet);
-        if (
-          pendingSheet.autoComplete &&
-          !pendingSheet.deviceCode &&
-          pendingSheet.authorizationPageOpened !== false
-        )
-          await finishAuth(pendingSheet);
         return;
       }
-      const consoleRegion =
-        provider === "minimax" || provider === "zai"
-          ? parseConsoleAuthChoice(
-              (await Dialog.actionSheet({
-                title:
-                  provider === "minimax"
-                    ? "选择 MiniMax 站点"
-                    : "选择 Z.ai 站点",
-                message:
-                  provider === "minimax"
-                    ? "Subscription Key 必须从对应站点获取；稍后仍会用真实额度行校验区域。"
-                    : "API Key 必须从对应控制台获取；稍后仍会自动校验国际站或国内站。",
-                actions:
-                  provider === "minimax"
-                    ? [
-                        { label: "国际站 · minimax.io" },
-                        { label: "国内站 · minimaxi.com" },
-                      ]
-                    : [
-                        { label: "国际站 · Z.ai" },
-                        { label: "国内站 · 智谱开放平台" },
-                      ],
-                cancelButton: true,
-              })) ?? -1,
-            )
-          : null;
+      // The site is chosen on step 0 of the guide sheet; a fresh start defaults to the domestic site.
+      const consoleRegion: "intl" | "cn" | undefined =
+        provider === "minimax" || provider === "zai" || provider === "workbuddy"
+          ? region ?? restartSheet?.authorizationRegion ?? "cn"
+          : undefined;
       if (!current()) return;
-      if ((provider === "minimax" || provider === "zai") && !consoleRegion)
-        return;
       const result = restartSheet
-        ? await authCoordinator.restart(
-            restartSheet,
-            consoleRegion || undefined,
-          )
+        ? await authCoordinator.restart(restartSheet, consoleRegion)
         : await authCoordinator.start({
             provider,
             profileId,
-            providerInput: consoleRegion || undefined,
+            providerInput: consoleRegion,
           });
       if (!current()) {
         if (result.ok) authCoordinator.cancel(result.sheet);
@@ -248,12 +217,6 @@ export function SettingsPage(props: {
       }
       if (result.ok) {
         setSheet(result.sheet);
-        if (
-          result.sheet.autoComplete &&
-          !result.sheet.deviceCode &&
-          result.sheet.authorizationPageOpened !== false
-        )
-          await finishAuth(result.sheet);
         return;
       }
       if (result.sheet) setSheet(result.sheet);
@@ -264,10 +227,17 @@ export function SettingsPage(props: {
           buttonLabel: "关闭",
         });
       }
+    } catch (error) {
+      if (error instanceof AuthorizationCancelError && authView.active && authCoordinator.isCurrent(error.sheet)) {
+        setSheet(error.sheet);
+      } else if (current()) {
+        await Dialog.alert({ title: "无法开始授权", message: errorText(error), buttonLabel: "关闭" });
+      }
     } finally {
       if (authView.active && revision === authView.revision) {
         authView.running = false;
         setBusy(false);
+        setCompleting(false);
       }
     }
   }
@@ -287,6 +257,7 @@ export function SettingsPage(props: {
     authView.revision += 1;
     authView.running = false;
     setBusy(false);
+    setCompleting(false);
     try {
       authCoordinator.cancel(sheet);
       setSheet(null);
@@ -297,7 +268,7 @@ export function SettingsPage(props: {
         refresh();
         return;
       }
-      setSheet({
+      setSheet(error instanceof AuthorizationCancelError ? error.sheet : {
         ...sheet,
         status: "取消授权失败：" + errorText(error),
       });
@@ -325,15 +296,14 @@ export function SettingsPage(props: {
       <AuthSheetView
         authSheet={sheet}
         backgroundTheme={props.backgroundTheme}
-        completing={busy}
+        completing={completing}
+        preparing={busy && !completing}
         onChangeInput={(value) =>
           setSheet((current) =>
             current ? { ...current, authorizationInput: value } : current,
           )
         }
-        onRestart={() => {
-          void startAuth(sheet.provider, sheet.profileId, sheet);
-        }}
+        onRestart={region => startAuth(sheet.provider, sheet.profileId, sheet, region)}
         onSubmit={submitAuth}
         onCancel={cancelAuth}
       />
@@ -402,6 +372,16 @@ export function SettingsPage(props: {
                 }
               }}
             />
+          ) : selectedDestination?.kind === "accounts" ? (
+            <AccountsSettingsPage
+              accountRows={accountRows}
+              backgroundTheme={props.backgroundTheme}
+              onOverviewChange={props.onOverviewChange}
+              onSaveFailure={showSettingsSaveFailure}
+              onOpenAccount={(provider, account) =>
+                setSelectedDestination({ kind: "account", provider, account })
+              }
+            />
           ) : selectedDestination?.kind === "dashboardWidget" ? (
             <DashboardWidgetSettingsPage
               cards={props.demoMode ? listDemoCards() : listAuthorizedCards()}
@@ -419,7 +399,7 @@ export function SettingsPage(props: {
     >
       <Section
         listRowBackground={glassRowBackground}
-        header={<GlassSectionHeader title="演示" />}
+        header={<GlassSectionHeader title="账号" />}
       >
         <GlassGroup>
           <Toggle
@@ -432,123 +412,12 @@ export function SettingsPage(props: {
             padding={{ vertical: true }}
             frame={{ minHeight: 44, maxWidth: "infinity" }}
           />
-        </GlassGroup>
-      </Section>
-
-      <Section
-        listRowBackground={glassRowBackground}
-        header={<GlassSectionHeader title="账号" />}
-      >
-        <GlassGroup>
-          {accountRows.length > 0 ? (
-            accountRows.map(({ meta, account }, index) => {
-              const title = account.email || account.name;
-              const planLabel =
-                "planLabel" in account
-                  ? account.planLabel
-                  : cachedPlanLabel(meta.id, account.id);
-              const shown = isAccountShownInOverview(meta.id, account.id);
-              return (
-                <VStack
-                  key={`${meta.id}:${account.id}`}
-                  alignment="leading"
-                  spacing={0}
-                  frame={{ maxWidth: "infinity" }}
-                >
-                  <HStack
-                    alignment="center"
-                    spacing={12}
-                    padding={{ vertical: true }}
-                    frame={{ minHeight: 56, maxWidth: "infinity" }}
-                  >
-                    <Button
-                      buttonStyle="plain"
-                      frame={{ maxWidth: "infinity" }}
-                      action={() =>
-                        setSelectedDestination({
-                          kind: "account",
-                          provider: meta.id,
-                          account: {
-                            id: account.id,
-                            name: account.name,
-                            email: account.email,
-                            planLabel,
-                          },
-                        })
-                      }
-                    >
-                      <HStack
-                        spacing={10}
-                        frame={{ maxWidth: "infinity" }}
-                        contentShape="rect"
-                      >
-                        <ProviderLogo provider={meta.id} size={24} />
-                        <VStack alignment="leading" spacing={3}>
-                          <Text font="body" lineLimit={1} truncationMode="tail">
-                            {title}
-                          </Text>
-                          <Text
-                            font={13}
-                            foregroundStyle="secondaryLabel"
-                            lineLimit={1}
-                            truncationMode="tail"
-                          >
-                            {planLabel && planLabel !== meta.title
-                              ? `${meta.title} · ${planLabel}`
-                              : meta.title}
-                          </Text>
-                        </VStack>
-                        <Spacer />
-                      </HStack>
-                    </Button>
-                    <Toggle
-                      title={`在用量总览中显示 ${title}`}
-                      labelsHidden
-                      toggleStyle="switch"
-                      value={shown}
-                      onChanged={(value: boolean) => {
-                        if (
-                          !setAccountShownInOverview(meta.id, account.id, value)
-                        ) {
-                          void showSettingsSaveFailure();
-                          refresh();
-                          return;
-                        }
-                        props.onOverviewChange();
-                        refresh();
-                      }}
-                    />
-                  </HStack>
-                  {index < accountRows.length - 1 ? <GlassDivider /> : null}
-                </VStack>
-              );
-            })
-          ) : (
-            <HStack
-              padding={{ vertical: true }}
-              frame={{ minHeight: 44, maxWidth: "infinity" }}
-            >
-              <Text font={13} foregroundStyle="secondaryLabel">
-                尚未连接账号
-              </Text>
-              <Spacer />
-            </HStack>
-          )}
           <GlassDivider />
-          <GlassNoteRow text="账号开关仅控制是否在 App 用量页显示，不影响单账号或多账号桌面小组件。" />
-        </GlassGroup>
-      </Section>
-
-      <Section
-        listRowBackground={glassRowBackground}
-        header={<GlassSectionHeader title="隐私" />}
-      >
-        <GlassGroup>
           <Toggle
-            title="隐藏用量卡邮箱"
-            value={settings.maskUsageCardEmail}
+            title="隐藏账号标识"
+            value={settings.maskUsageCardIdentity}
             onChanged={(value: boolean) => {
-              const result = setMaskUsageCardEmail(value);
+              const result = setMaskUsageCardIdentity(value);
               if (!result.ok) {
                 void showSettingsSaveFailure();
                 refresh();
@@ -560,6 +429,40 @@ export function SettingsPage(props: {
             padding={{ vertical: true }}
             frame={{ minHeight: 44, maxWidth: "infinity" }}
           />
+          <GlassDivider />
+          {accountRows.length > 0 ? (
+            <Button
+              buttonStyle="plain"
+              frame={{ maxWidth: "infinity" }}
+              action={() => setSelectedDestination({ kind: "accounts" })}
+            >
+              <HStack
+                padding={{ vertical: true }}
+                frame={{ minHeight: 44, maxWidth: "infinity" }}
+                contentShape="rect"
+              >
+                <Text>用量页显示的账号</Text>
+                <Spacer />
+                <Text foregroundStyle="secondaryLabel">
+                  {`${accountRows.length} 个账号`}
+                </Text>
+                <Image
+                  systemName="chevron.right"
+                  foregroundStyle="tertiaryLabel"
+                />
+              </HStack>
+            </Button>
+          ) : (
+            <HStack
+              padding={{ vertical: true }}
+              frame={{ minHeight: 44, maxWidth: "infinity" }}
+            >
+              <Text font={13} foregroundStyle="secondaryLabel">
+                尚未连接账号
+              </Text>
+              <Spacer />
+            </HStack>
+          )}
         </GlassGroup>
       </Section>
 
@@ -630,8 +533,8 @@ export function SettingsPage(props: {
                   }
                 >
                   {dashboardParameterCopied
-                    ? "小组件参数已复制到剪贴板"
-                    : "小组件参数（点击复制）"}
+                    ? "已复制"
+                    : "小组件参数"}
                 </Text>
                 <Text font="subheadline" fontWeight="medium">
                   {props.demoMode ? "dashboard:demo" : "dashboard"}
@@ -645,8 +548,62 @@ export function SettingsPage(props: {
               />
             </HStack>
           </Button>
+        </GlassGroup>
+      </Section>
+
+      <Section
+        listRowBackground={glassRowBackground}
+        header={<GlassSectionHeader title="小组件" />}
+      >
+        <GlassGroup>
+          <Picker
+            title="小组件风格"
+            value={settings.widgetChromeStyle}
+            onChanged={(value: string) => {
+              const result = setWidgetChromeStyle(
+                value === "clear" ? "clear" : "color",
+              );
+              if (!result.ok) {
+                void showSettingsSaveFailure();
+                refresh();
+                return;
+              }
+              requestWidgetReloadAfterStorage();
+              refresh();
+            }}
+            pickerStyle="menu"
+            padding={{ vertical: true }}
+            frame={{ minHeight: 44, maxWidth: "infinity" }}
+          >
+            <Text tag="color">默认 (彩色)</Text>
+            <Text tag="clear">Clear (简约)</Text>
+          </Picker>
           <GlassDivider />
-          <GlassNoteRow text="账号标识显示在套餐标签右侧，默认关闭以减少主屏幕隐私暴露。" />
+          <Picker
+            title="刷新间隔"
+            value={String(snapReloadMinutes(settings.reloadMinutes))}
+            onChanged={(value: string) => {
+              const result = setAppReloadMinutes(Number(value));
+              if (!result.ok) {
+                void showSettingsSaveFailure();
+                refresh();
+                return;
+              }
+              requestWidgetReloadAfterStorage();
+              refresh();
+            }}
+            pickerStyle="menu"
+            padding={{ vertical: true }}
+            frame={{ minHeight: 44, maxWidth: "infinity" }}
+          >
+            {RELOAD_MINUTE_OPTIONS.map((minutes) => (
+              <Text key={minutes} tag={String(minutes)}>
+                {RELOAD_MINUTE_LABELS[minutes]}
+              </Text>
+            ))}
+          </Picker>
+          <GlassDivider />
+          <GlassNoteRow text={"彩色：彩色徽标与额度预警色。\n简约：无底色徽标与镂空进度条。\n\n设置自动刷新的最短间隔，选择“手动”可关闭自动联网。多账号小组件读取本地缓存，需在 App 或通过刷新按钮更新；小组件刷新可能因系统调度延后。"} />
         </GlassGroup>
       </Section>
 
@@ -672,74 +629,12 @@ export function SettingsPage(props: {
               </Text>
             ))}
           </Picker>
-          <GlassDivider />
-          <Picker
-            title="小组件风格"
-            value={settings.widgetChromeStyle}
-            onChanged={(value: string) => {
-              const result = setWidgetChromeStyle(
-                value === "clear" ? "clear" : "color",
-              );
-              if (!result.ok) {
-                void showSettingsSaveFailure();
-                refresh();
-                return;
-              }
-              requestWidgetReloadAfterStorage();
-              refresh();
-            }}
-            pickerStyle="menu"
-            padding={{ vertical: true }}
-            frame={{ minHeight: 44, maxWidth: "infinity" }}
-          >
-            <Text tag="color">默认 (彩色)</Text>
-            <Text tag="clear">Clear (简约)</Text>
-          </Picker>
-          <GlassDivider />
-          <GlassNoteRow
-            text={
-              "• 默认（彩色）：专属彩色套餐徽章，进度条根据额度消耗动态切换色彩预警。\n• Clear（简约）：轻量无底色套餐徽章与镂空进度条；专为透明桌面适配，普通桌面上亦呈现通透简约质感。"
-            }
-          />
         </GlassGroup>
       </Section>
 
       <Section
         listRowBackground={glassRowBackground}
-        header={<GlassSectionHeader title="刷新" />}
-      >
-        <GlassGroup>
-          <Picker
-            title="刷新间隔"
-            value={String(snapReloadMinutes(settings.reloadMinutes))}
-            onChanged={(value: string) => {
-              const result = setAppReloadMinutes(Number(value));
-              if (!result.ok) {
-                void showSettingsSaveFailure();
-                refresh();
-                return;
-              }
-              requestWidgetReloadAfterStorage();
-              refresh();
-            }}
-            pickerStyle="menu"
-            padding={{ vertical: true }}
-            frame={{ minHeight: 44, maxWidth: "infinity" }}
-          >
-            {RELOAD_MINUTE_OPTIONS.map((minutes) => (
-              <Text key={minutes} tag={String(minutes)}>
-                {RELOAD_MINUTE_LABELS[minutes]}
-              </Text>
-            ))}
-          </Picker>
-          <GlassDivider />
-          <GlassNoteRow text="控制 App 启动自动刷新与小组件自动联网最短间隔；选「手动」则仅下拉/点刷新时联网。系统实际调度小组件可能延后。" />
-        </GlassGroup>
-      </Section>
-
-      <Section
-        listRowBackground={glassRowBackground}
-        header={<GlassSectionHeader title="数据与备份" />}
+        header={<GlassSectionHeader title="数据" />}
       >
         <GlassGroup>
           <Button
@@ -788,15 +683,6 @@ export function SettingsPage(props: {
             </HStack>
           </Button>
           <GlassDivider />
-          <GlassNoteRow text="备份包含所有已授权账号凭据及小组件偏好。采用 AES-GCM 256 强加密，请牢记设置的密码，密码丢失将无法恢复。" />
-        </GlassGroup>
-      </Section>
-
-      <Section
-        listRowBackground={glassRowBackground}
-        header={<GlassSectionHeader title="关于" />}
-      >
-        <GlassGroup>
           <Button
             buttonStyle="plain"
             frame={{ maxWidth: "infinity" }}
@@ -807,7 +693,7 @@ export function SettingsPage(props: {
               frame={{ minHeight: 44, maxWidth: "infinity" }}
               contentShape="rect"
             >
-              <Text>运行记录</Text>
+              <Text>刷新记录</Text>
               <Spacer />
               <Image
                 systemName="chevron.right"
@@ -816,6 +702,15 @@ export function SettingsPage(props: {
             </HStack>
           </Button>
           <GlassDivider />
+          <GlassNoteRow text="备份包含账号凭据及小组件设置。请妥善保存文件和密码，密码丢失无法恢复。" />
+        </GlassGroup>
+      </Section>
+
+      <Section
+        listRowBackground={glassRowBackground}
+        header={<GlassSectionHeader title="关于" />}
+      >
+        <GlassGroup>
           <Button
             buttonStyle="plain"
             frame={{ maxWidth: "infinity" }}

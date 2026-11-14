@@ -1,4 +1,4 @@
-import type { UsageCard, UsageWindowView } from "../models";
+import type { UsageBalanceView, UsageCard, UsageWindowView } from "../models";
 
 const DEMO_KEY = "ai_usage_demo_mode_v1";
 
@@ -12,7 +12,10 @@ type DemoAccount = {
     name: string;
     label: string;
     usedPercent: number | null;
-    resetOffsetMs: number;
+    resetOffsetMs: number | null;
+    kind?: UsageWindowView["kind"];
+    detail?: string | null;
+    balance?: UsageBalanceView;
   }>;
   resetCredits: {
     available: number;
@@ -207,8 +210,8 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     id: "demo_antigravity_ultra",
     provider: "antigravity",
-    title: "ultra@antigravity.demo",
-    planLabel: "Google AI Ultra",
+    title: "ultra20x@antigravity.demo",
+    planLabel: "Google AI Ultra 20x",
     windows: [
       {
         id: "gemini_5h",
@@ -237,6 +240,89 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
         label: "Claude/GPT 每周",
         usedPercent: 39,
         resetOffsetMs: 5 * 86_400_000 + 7 * 3_600_000,
+      },
+    ],
+    resetCredits: null,
+  },
+  {
+    id: "demo_antigravity_ultra5x",
+    provider: "antigravity",
+    title: "ultra5x@antigravity.demo",
+    planLabel: "Google AI Ultra 5x",
+    windows: [
+      {
+        id: "gemini_5h",
+        name: "five_hour",
+        label: "Gemini 5 小时",
+        usedPercent: 13,
+        resetOffsetMs: 3 * 3_600_000 + 26 * 60_000,
+      },
+      {
+        id: "gemini_weekly",
+        name: "weekly",
+        label: "Gemini 每周",
+        usedPercent: 34,
+        resetOffsetMs: 5 * 86_400_000 + 12 * 3_600_000,
+      },
+      {
+        id: "3p_5h",
+        name: "five_hour",
+        label: "Claude/GPT 5 小时",
+        usedPercent: 57,
+        resetOffsetMs: 2 * 3_600_000 + 14 * 60_000,
+      },
+      {
+        id: "3p_weekly",
+        name: "weekly",
+        label: "Claude/GPT 每周",
+        usedPercent: 48,
+        resetOffsetMs: 4 * 86_400_000 + 16 * 3_600_000,
+      },
+    ],
+    resetCredits: null,
+  },
+  {
+    id: "demo_antigravity_free",
+    provider: "antigravity",
+    title: "free@antigravity.demo",
+    planLabel: "Free",
+    windows: [
+      {
+        id: "gemini_weekly",
+        name: "weekly",
+        label: "Gemini 每周",
+        usedPercent: 91,
+        resetOffsetMs: 2 * 86_400_000 + 5 * 3_600_000,
+      },
+      {
+        id: "3p_weekly",
+        name: "weekly",
+        label: "Claude/GPT 每周",
+        usedPercent: 76,
+        resetOffsetMs: 1 * 86_400_000 + 19 * 3_600_000,
+      },
+    ],
+    resetCredits: null,
+  },
+  {
+    id: "demo_antigravity_plus",
+    provider: "antigravity",
+    title: "plus@antigravity.demo",
+    planLabel: "Google AI Plus",
+    windows: [
+      {
+        id: "gemini_weekly",
+        name: "weekly",
+        label: "Gemini 每周",
+        usedPercent: 63,
+        resetOffsetMs: 3 * 86_400_000 + 2 * 3_600_000,
+      },
+      {
+        id: "3p_weekly",
+        name: "weekly",
+        label: "Claude/GPT 每周",
+        usedPercent: 88,
+        resetOffsetMs: 5 * 86_400_000 + 21 * 3_600_000,
       },
     ],
     resetCredits: null,
@@ -377,6 +463,91 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
     ],
     resetCredits: null,
   },
+  {
+    id: "demo_workbuddy_pro",
+    provider: "workbuddy",
+    title: "demo@workbuddy.demo",
+    planLabel: "国内版",
+    windows: [
+      {
+        id: "workbuddy:credits",
+        name: "credits",
+        label: "套餐积分",
+        usedPercent: 25,
+        resetOffsetMs: 8 * 86_400_000 + 12 * 3_600_000,
+        kind: "quota",
+        detail: "2500 / 10000 积分",
+      },
+      {
+        id: "workbuddy:checkin",
+        name: "checkin",
+        label: "今日签到",
+        usedPercent: null,
+        resetOffsetMs: 12 * 3_600_000,
+        kind: "status",
+        detail: "已签 +100 积分 · 连续 4 天",
+      },
+      {
+        id: "workbuddy:prepaid",
+        name: "prepaid",
+        label: "预付费积分",
+        usedPercent: null,
+        resetOffsetMs: 20 * 86_400_000,
+        kind: "balance",
+        detail: "余额 750 积分",
+      },
+      {
+        id: "workbuddy:expiring",
+        name: "expiring",
+        label: "即将到期",
+        usedPercent: null,
+        resetOffsetMs: 5 * 86_400_000,
+        kind: "notice",
+        detail: "232.4 积分 · 10-13 到期",
+      },
+    ],
+    resetCredits: null,
+  },
+  {
+    id: "demo_deepseek_balance",
+    provider: "deepseek",
+    title: "api@deepseek.demo",
+    planLabel: "API",
+    windows: [
+      {
+        // 余额窗口：无百分比、无重置时间，金额由 balance 结构化承载。
+        id: "deepseek:balance:CNY",
+        name: "balance",
+        label: "账户余额",
+        usedPercent: null,
+        resetOffsetMs: null,
+        kind: "balance",
+        balance: {
+          currency: "CNY",
+          total: "128.50",
+          paid: "100.00",
+          granted: "28.50",
+          isAvailable: true,
+        },
+      },
+      {
+        id: "deepseek:balance:USD",
+        name: "balance",
+        label: "账户余额",
+        usedPercent: null,
+        resetOffsetMs: null,
+        kind: "balance",
+        balance: {
+          currency: "USD",
+          total: "16.80",
+          paid: "12.00",
+          granted: "4.80",
+          isAvailable: true,
+        },
+      },
+    ],
+    resetCredits: null,
+  },
 ];
 
 function futureIso(offsetMs: number): string {
@@ -385,12 +556,16 @@ function futureIso(offsetMs: number): string {
 
 function toWindows(account: DemoAccount): UsageWindowView[] {
   return account.windows.map((window) => ({
-    id: `${account.id}:${window.id}`,
+    id: window.id.includes(":") ? window.id : `${account.id}:${window.id}`,
     label: window.label,
     usedPercent: window.usedPercent,
     remainingPercent:
       window.usedPercent == null ? null : 100 - window.usedPercent,
-    resetAt: futureIso(window.resetOffsetMs),
+    resetAt:
+      window.resetOffsetMs == null ? null : futureIso(window.resetOffsetMs),
+    ...(window.kind ? { kind: window.kind } : {}),
+    ...(window.detail ? { detail: window.detail } : {}),
+    ...(window.balance ? { balance: window.balance } : {}),
   }));
 }
 

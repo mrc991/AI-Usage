@@ -26,6 +26,14 @@ export type LimitWindow = {
   resetAt: string | null;
   resetAtMs: number | null;
   windowSeconds: number | null;
+  /** Raw summary identity, retained so cached labels follow the same display rules. */
+  quota?: {
+    groupName: string;
+    bucketId: string;
+    window: string;
+    bucketName?: string;
+  };
+  /** available_models is accepted only to reject legacy caches; never produced by usage reads. */
   source: "quota_summary" | "available_models";
 };
 
@@ -41,6 +49,8 @@ export type UsageSnapshot = {
 export type AntigravityProjectInfo = {
   projectId: string | null;
   planLabel: string | null;
+  // paidTier 是订阅身份；currentTier 也可能只是服务注册层。
+  planSource: "paid" | "current" | null;
   tierId: string | null;
 };
 

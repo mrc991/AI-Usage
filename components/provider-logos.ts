@@ -10,6 +10,8 @@ export const LOGO_BASE_NAME: Record<ProviderId, string> = {
   copilot: "copilot",
   zai: "zai",
   minimax: "minimax",
+  workbuddy: "workbuddy",
+  deepseek: "deepseek",
 };
 
 export function providerLogoBaseName(provider: ProviderId): string {

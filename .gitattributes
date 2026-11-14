@@ -2,4 +2,5 @@
 *.png binary
 *.jpeg binary
 *.jpg binary
+*.webp binary
 *.scripting binary

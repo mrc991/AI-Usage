@@ -14,7 +14,6 @@ import {
   useState,
 } from "scripting";
 import { providerMeta, type ProviderId } from "../models";
-import { readDiagnostics } from "../providers/antigravity/diagnostics";
 import { widgetParameter } from "../widget/parameter";
 import { PageBackground } from "../components/PageBackground";
 import { PlanBadge } from "../components/PlanBadge";
@@ -33,6 +32,7 @@ import {
   isWindowShownInOverview,
   setWindowShownInOverview,
 } from "../services/app-overview-prefs";
+import { updateProfileIdentity as updateDeepseekProfileIdentity } from "../providers/deepseek/accounts";
 import {
   isWindowSelectedForWidget,
   toggleWidgetWindowSelection,
@@ -89,8 +89,30 @@ export function AccountDetailPage(props: {
   const [overviewTick, setOverviewTick] = useState(0);
   const [widgetTick, setWidgetTick] = useState(0);
   const [parameterCopied, setParameterCopied] = useState(false);
+  const [accountName, setAccountName] = useState(props.account.name);
   const meta = providerMeta(props.provider);
-  const title = props.account.email || props.account.name;
+  const fixedLayout = Boolean(meta.capabilities.fixedWidgetLayout);
+  const title = props.account.email ||
+    (props.provider === "deepseek" ? accountName : props.account.name);
+
+  async function renameDeepseekAccount() {
+    const value = await Dialog.prompt({
+      title: "账户名称",
+      message: "API Key 不返回账户邮箱，可设置名称区分多个账户。",
+      defaultValue: accountName,
+      cancelLabel: "取消",
+      confirmLabel: "保存",
+    });
+    if (value == null || !value.trim()) return;
+    try {
+      const saved = updateDeepseekProfileIdentity(props.account.id, { name: value.trim() });
+      setAccountName(saved.name);
+      props.onOverviewChange();
+      changed();
+    } catch {
+      await Dialog.alert({ title: "保存失败", message: "账户名称未保存，请稍后重试。", buttonLabel: "关闭" });
+    }
+  }
 
   function changed() {
     requestWidgetReloadAfterStorage();
@@ -118,25 +140,6 @@ export function AccountDetailPage(props: {
         buttonLabel: "关闭",
       });
     }
-  }
-
-  async function showAntigravityDiagnostics() {
-    const diag = readDiagnostics(props.account.id);
-    if (!diag) {
-      await Dialog.alert({
-        title: "接口诊断",
-        message: "还没有诊断数据。请先回到用量页刷新一次该账号，再回来查看。",
-        buttonLabel: "关闭",
-      });
-      return;
-    }
-    const text = `获取时间: ${diag.fetchedAt}\n${diag.lines.join("\n")}`;
-    await Pasteboard.setString(text);
-    await Dialog.alert({
-      title: "接口诊断（已复制到剪贴板）",
-      message: text,
-      buttonLabel: "关闭",
-    });
   }
 
   async function confirmDelete() {
@@ -205,18 +208,24 @@ export function AccountDetailPage(props: {
           {props.demo ? (
             <>
               <GlassDivider />
-              <GlassNoteRow text="演示账号使用本地样例数据，不发起授权或网络请求。" />
+              <GlassNoteRow text="仅展示样例数据，不会授权或联网。" />
             </>
           ) : (
             <>
               <GlassDivider />
               <DetailActionRow title="重新授权" action={props.onReauthorize} />
+              {props.provider === "deepseek" ? (
+                <>
+                  <GlassDivider />
+                  <DetailActionRow title="修改账户名称" action={renameDeepseekAccount} />
+                </>
+              ) : null}
             </>
           )}
         </GlassGroup>
       </Section>
 
-      {props.overviewWindows.length > 0 ? (
+      {!fixedLayout && props.overviewWindows.length > 0 ? (
         <Section
           listRowBackground={glassRowBackground}
           header={<GlassSectionHeader title="用量总览" />}
@@ -267,12 +276,12 @@ export function AccountDetailPage(props: {
               </VStack>
             ))}
             <GlassDivider />
-            <GlassNoteRow text="只影响 App 用量页，不影响桌面小组件。" />
+            <GlassNoteRow text="仅影响用量页，不影响桌面小组件。" />
           </GlassGroup>
         </Section>
       ) : null}
 
-      {meta.capabilities.widget && props.overviewWindows.length > 0 ? (
+      {!fixedLayout && meta.capabilities.widget && props.overviewWindows.length > 0 ? (
         <Section
           listRowBackground={glassRowBackground}
           header={<GlassSectionHeader title="桌面小组件" />}
@@ -330,7 +339,7 @@ export function AccountDetailPage(props: {
               );
             })}
             <GlassDivider />
-            <GlassNoteRow text="小尺寸最多 2 项，中尺寸最多 4 项。同一账号共用。" />
+            <GlassNoteRow text="Small 最多显示 2 项，Medium 最多显示 4 项。" />
           </GlassGroup>
         </Section>
       ) : null}
@@ -385,8 +394,8 @@ export function AccountDetailPage(props: {
                     }
                   >
                     {parameterCopied
-                      ? "小组件参数已复制到剪贴板"
-                      : "小组件参数（点击复制）"}
+                      ? "已复制"
+                      : "小组件参数"}
                   </Text>
                   <Text
                     font="subheadline"
@@ -406,23 +415,7 @@ export function AccountDetailPage(props: {
               </HStack>
             </Button>
             <GlassDivider />
-            <GlassNoteRow text="复制后长按主屏幕小组件，在“编辑小组件”中粘贴到“参数”。" />
-          </GlassGroup>
-        </Section>
-      ) : null}
-
-      {props.provider === "antigravity" && !props.demo ? (
-        <Section
-          listRowBackground={glassRowBackground}
-          header={<GlassSectionHeader title="诊断" />}
-        >
-          <GlassGroup>
-            <DetailActionRow
-              title="查看接口诊断（Argon）"
-              action={showAntigravityDiagnostics}
-            />
-            <GlassDivider />
-            <GlassNoteRow text="显示最近一次刷新时接口返回的额度桶和模型 ID，不含令牌和邮箱，并自动复制到剪贴板。" />
+            <GlassNoteRow text="长按桌面小组件，在“编辑小组件”的“参数”中粘贴。" />
           </GlassGroup>
         </Section>
       ) : null}

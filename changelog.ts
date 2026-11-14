@@ -6,17 +6,23 @@ export type ChangelogEntry = {
 
 export const CHANGELOG = [
   {
-    version: "1.8.2",
-    date: "2026-10-17",
+    version: "1.9.0",
+    date: "2026-10-30",
     changes: [
-      "Antigravity 账号详情页新增“查看接口诊断（Argon）”，可查看并复制最近一次刷新时接口返回的额度桶和模型 ID（不含令牌和邮箱），用于排查 Gemini 4 Argon 没显示的问题。",
+      "新增 WorkBuddy 与 DeepSeek 平台：WorkBuddy 支持国内站 / 国际站账户授权、积分与签到状态、预付费余额与积分包到期提示；DeepSeek 通过 API Key 展示充值余额与赠金余额。",
+      "多账号看板新增 iOS 整屏 Extra Large 尺寸，采用两列六行、最多展示 12 个账号；额度窗口统一为 5h / 7d 等短标题，账号标识自动收敛并保持稳定区分。",
+      "重做账号连接引导：回调地址、设备码与 API Key 统一为分步页面，授权页只在点击后打开，关闭或失败后可原地继续或重试。",
+      "Antigravity 仅展示服务端真实额度窗口，套餐标签只在确认时显示倍率，避免把模型目录或推理档位当作独立额度。",
+      "设置页重组为账号、多账号小组件、小组件、外观、数据与关于分区，新增独立的用量页账号管理页；透明小组件移除额外底色并恢复品牌水印，同时优化 WorkBuddy 用量卡与账号标识隐藏范围。",
     ],
   },
   {
     version: "1.8.1",
-    date: "2026-10-17",
+    date: "2026-10-24",
     changes: [
-      "Antigravity 单独显示 Gemini 4 Argon 的周额度。付费账号的 Argon 不再并进普通 Gemini 额度；没有 Argon 权限的账号不会多出空行。",
+      "补全 Antigravity 的 Free、Google AI Plus、Pro 与 Ultra 5x / 20x 套餐标签和演示样例；仅确认 Ultra 类型时保留系列名称，不猜测倍率。",
+      "修复 Antigravity 套餐信息缺失或查询失败时标签丢失的问题，避免把服务注册层误判为订阅降级，并在主动刷新时核对套餐变化。",
+      "优化登录信息解码，统一使用 Scripting 原生能力处理令牌中的账户信息。",
     ],
   },
   {
