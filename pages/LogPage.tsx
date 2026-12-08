@@ -22,11 +22,16 @@ import {
   readRunRecords,
   type RunRecord,
 } from "../services/logger";
-import { providerMeta, type ProviderId } from "../models";
+import { PROVIDER_IDS, providerMeta, type ProviderId } from "../models";
 import type { BackgroundThemeId } from "../services/settings";
 
-const providerName = (provider?: ProviderId) =>
-  provider ? providerMeta(provider).title : "系统";
+const validProvider = (provider?: ProviderId): ProviderId | undefined =>
+  provider && PROVIDER_IDS.includes(provider) ? provider : undefined;
+
+const providerName = (provider?: ProviderId) => {
+  const valid = validProvider(provider);
+  return valid ? providerMeta(valid).title : "系统";
+};
 
 function recordTime(value: string): string {
   const date = new Date(value);
@@ -99,6 +104,7 @@ async function showRecordDetail(item: RunRecord): Promise<void> {
 
 function RecordContent({ item }: { item: RunRecord }) {
   const inspectable = item.status === "error" || item.status === "warning";
+  const provider = validProvider(item.provider);
   return (
     <HStack
       spacing={8}
@@ -114,8 +120,8 @@ function RecordContent({ item }: { item: RunRecord }) {
       >
         {recordTime(item.at)}
       </Text>
-      {item.provider ? (
-        <ProviderLogo provider={item.provider} size={16} />
+      {provider ? (
+        <ProviderLogo provider={provider} size={16} />
       ) : (
         <Image
           systemName="gearshape.fill"

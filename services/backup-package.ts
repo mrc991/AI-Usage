@@ -32,7 +32,6 @@ const PROVIDER_SECRET_FIELDS: Record<ProviderId, string[]> = {
     "expires_at",
     "account_id",
   ],
-  antigravity: ["access_token", "refresh_token", "id_token", "expires_at"],
   cursor: [
     "access_token",
     "refresh_token",
@@ -63,7 +62,6 @@ const PROVIDER_SECRET_PREFIXES: Record<ProviderId, string> = {
   codex: "ai_usage_codex_profile",
   claude: "ai_usage_claude_profile",
   grok: "ai_usage_grok_profile",
-  antigravity: "ai_usage_antigravity_profile",
   cursor: "ai_usage_cursor_profile",
   kimi: "ai_usage_kimi_profile",
   copilot: "ai_usage_copilot_profile",
@@ -77,7 +75,6 @@ const PROVIDER_REGISTRY_KEYS: Record<ProviderId, string> = {
   codex: "ai_usage_codex_account_registry_v1",
   claude: "ai_usage_claude_account_registry_v1",
   grok: "ai_usage_grok_account_registry_v1",
-  antigravity: "ai_usage_antigravity_account_registry_v1",
   cursor: "ai_usage_cursor_account_registry_v1",
   kimi: "ai_usage_kimi_account_registry_v1",
   copilot: "ai_usage_copilot_account_registry_v1",
@@ -218,6 +215,7 @@ export type RestoreSummary = {
   totalAccounts: number;
   addedAccounts: number;
   updatedAccounts: number;
+  skippedAccounts: number;
 };
 
 function secretText(value: unknown): string | null {
@@ -330,25 +328,40 @@ function findExistingAccountIndex(options: {
   );
 }
 
+function isSupportedAccountKey(key: string): boolean {
+  const separator = key.indexOf(":");
+  if (separator <= 0) return true;
+  return PROVIDER_IDS.includes(key.slice(0, separator) as ProviderId);
+}
+
 function remapPreferenceAccounts<T extends object>(
   preferences: T,
   accountKeys: Map<string, string>,
 ): T {
   const next = { ...preferences } as Record<string, unknown>;
-  for (const field of ["hiddenAccountKeys", "accountOrder"]) {
+  for (const field of ["hiddenAccountKeys", "hiddenAccounts", "accountOrder"]) {
     const values = next[field];
     if (Array.isArray(values)) {
-      next[field] = [...new Set(values.map((key) =>
-        typeof key === "string" ? accountKeys.get(key) ?? key : key,
-      ))];
+      next[field] = [...new Set(values
+        .filter((key) => typeof key !== "string" || isSupportedAccountKey(key))
+        .map((key) =>
+          typeof key === "string" ? accountKeys.get(key) ?? key : key,
+        ))];
     }
   }
-  for (const field of ["selectedWindows", "windowIdsByAccount"]) {
+  for (const field of [
+    "selectedWindows",
+    "selectedAccessoryWindows",
+    "windowIdsByAccount",
+    "hiddenWindows",
+  ]) {
     const values = next[field];
     if (values && typeof values === "object" && !Array.isArray(values)) {
-      next[field] = Object.fromEntries(Object.entries(values).map(([key, value]) =>
-        [accountKeys.get(key) ?? key, value],
-      ));
+      next[field] = Object.fromEntries(
+        Object.entries(values)
+          .filter(([key]) => isSupportedAccountKey(key))
+          .map(([key, value]) => [accountKeys.get(key) ?? key, value]),
+      );
     }
   }
   return next as T;
@@ -381,11 +394,15 @@ function normalizeRestoredDisplaySettings(
 export function restoreBackupPayload(payload: BackupPayload): RestoreSummary {
   let added = 0;
   let updated = 0;
+  let skipped = 0;
   const restoredWorkbuddyKeys = new Map<string, string>();
 
   const accountsByProvider = new Map<ProviderId, BackupAccountItem[]>();
   for (const item of payload.data.accounts || []) {
-    if (!PROVIDER_IDS.includes(item.provider as ProviderId)) continue;
+    if (!PROVIDER_IDS.includes(item.provider as ProviderId)) {
+      skipped++;
+      continue;
+    }
     const list = accountsByProvider.get(item.provider as ProviderId) || [];
     list.push(item);
     accountsByProvider.set(item.provider as ProviderId, list);
@@ -563,8 +580,9 @@ export function restoreBackupPayload(payload: BackupPayload): RestoreSummary {
   invalidateUsageRuntime();
 
   return {
-    totalAccounts: payload.data.accounts?.length || 0,
+    totalAccounts: added + updated,
     addedAccounts: added,
     updatedAccounts: updated,
+    skippedAccounts: skipped,
   };
 }

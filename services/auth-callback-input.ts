@@ -48,7 +48,6 @@ const CLAUDE_ONE_TIME_CODE = /^[A-Za-z0-9._~+/=-]{16,4096}$/;
 export function isPasteCallbackProvider(provider: ProviderId): boolean {
   return (
     provider === "codex" ||
-    provider === "antigravity" ||
     provider === "grok" ||
     provider === "claude" ||
     provider === "zai" ||
@@ -65,8 +64,6 @@ export function looksLikeAuthorizationInput(
   if (!value) return false;
   if (provider === "codex")
     return parseLocalCallback(value, "either", "1455", "/auth/callback");
-  if (provider === "antigravity")
-    return parseLocalCallback(value, "localhost", "51121", "/oauth-callback");
   if (provider === "grok") {
     if (parseLocalCallback(value, "either", "56122", "/callback")) return true;
     return GROK_ONE_TIME_CODE.test(value) && !value.includes("=");

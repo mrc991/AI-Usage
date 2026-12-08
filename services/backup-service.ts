@@ -4,6 +4,7 @@ import {
   type BackupCipherEnvelope,
 } from "./backup-crypto";
 import { buildBackupPayload, restoreBackupPayload } from "./backup-package";
+import { PROVIDER_IDS, type ProviderId } from "../models";
 import { requestWidgetReloadAfterStorage } from "./widgets";
 import { authCoordinator } from "./hub";
 
@@ -238,10 +239,18 @@ export async function runBackupImportFlow(
     }
 
     // 5. 确认合并
-    const accountCount = payload.data.accounts?.length || 0;
+    const rawAccounts = payload.data.accounts || [];
+    const supportedCount = rawAccounts.filter((item) =>
+      PROVIDER_IDS.includes(item.provider as ProviderId),
+    ).length;
+    const skippedCount = rawAccounts.length - supportedCount;
+    const skippedNotice =
+      skippedCount > 0
+        ? `（另有 ${skippedCount} 个已移除平台的旧账号将自动跳过）`
+        : "";
     const confirmed = await Dialog.confirm({
       title: "确认恢复数据",
-      message: `备份包含 ${accountCount} 个账号及相应小组件偏好。\n\n导入将采用增量合并模式，保留现有其他账号。是否确认导入？`,
+      message: `备份包含 ${supportedCount} 个可用账号及相应小组件偏好${skippedNotice}。\n\n导入将采用增量合并模式，保留现有其他账号。是否确认导入？`,
       cancelLabel: "取消",
       confirmLabel: "确认合并导入",
     });
@@ -255,9 +264,13 @@ export async function runBackupImportFlow(
     requestWidgetReloadAfterStorage();
     if (onSuccess) onSuccess();
 
+    const skippedSummary =
+      summary.skippedAccounts > 0
+        ? `，已跳过 ${summary.skippedAccounts} 个不支持的旧账号`
+        : "";
     await Dialog.alert({
       title: "数据恢复成功",
-      message: `已成功处理 ${summary.totalAccounts} 个账号（新增 ${summary.addedAccounts} 个，更新 ${summary.updatedAccounts} 个），偏好设置已同步应用。`,
+      message: `已成功处理 ${summary.totalAccounts} 个账号（新增 ${summary.addedAccounts} 个，更新 ${summary.updatedAccounts} 个${skippedSummary}），偏好设置已同步应用。`,
       buttonLabel: "完成",
     });
 

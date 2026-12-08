@@ -30,3 +30,14 @@
 - 是否已推送远端：否，已本地提交到功能分支 `chore/sync-upstream-1.9.0`，待 LC 确认后推送/合并。
 - 跨仓库联动影响：无
 - 可迁移经验：无
+
+## 2026-12-08
+
+- 任务目标：移除 `AI-Usage` 中违反 Google 服务条款的 Antigravity / Google 接入与 OAuth 凭据，完整保留原有 UI/小组件样式及其他 10 家平台功能，并重新打包 `AI-Usage.scripting`。
+- 分支名：feat/remove-antigravity-tos
+- 修改文件：删除 `providers/antigravity/`（11 个文件）与 `assets/antigravity-dark.png`、`assets/antigravity-light.png`、`assets/watermark-antigravity.png`；修改 `models.ts`、`app_intents.tsx`、`providers/registry.ts`、`providers/account-registry.ts`、`providers/usage-registry.ts`、`providers/snapshot-registry.ts`、`providers/badge-registry.ts`、`components/provider-logos.ts`、`widget/watermarks.ts`、`widget/dashboard/window-titles.ts`、`services/demo.ts`、`services/settings.ts`、`services/auth-callback-input.ts`、`services/auth-guide.ts`、`services/backup-package.ts`、`services/backup-service.ts`、`services/logger.ts`、`pages/LogPage.tsx`、`script.json`、`changelog.ts`、`README.md`、`AI-Usage.scripting`、`log.md`。
+- 改动内容与原因：原 Antigravity 模块硬编码 Google 官方桌面端 OAuth 凭据、伪造官方客户端 UA 并调用未公开的 `cloudcode-pa` `v1internal` 内部接口，违反 Google Antigravity 附加服务条款与 Google APIs 服务条款。按方案 A 彻底移除该平台模块及品牌素材，保留全部样式组件与其他 10 家平台；同时加固 `services/logger.ts`、`pages/LogPage.tsx`、`services/backup-package.ts` 与 `services/backup-service.ts`，确保升级后遇到历史运行记录、旧加密备份或旧小组件参数时自动跳过/降级不报错。版本升级至 `1.9.1`。
+- 验证命令及结果：1) Python 静态与归档校验（`verify_static.py`）PASS：`AI-Usage.scripting` 共 228 项、`zipfile.testzip()` 无损坏、`script.json` 为 `1.9.1`；归档内 `googleapis.com`/`cloudcode-pa`/`GOCSPX-`/`1071006060591`/`51121`/`loadCodeAssist`/`retrieveUserQuotaSummary`/`accounts.google.com` 均 0 命中；191 个 `.ts/.tsx` 本地相对导入 0 断链；其余 10 家 `providers/*/` 0 文件改动、全部图标/水印齐全；LF 换行保持不变。2) `deno info --json --sloppy-imports` 检查 5 个入口（`index.tsx`、`widget.tsx`、`intent.tsx`、`home_screen_default_ui.tsx`、`app_intents.tsx`）PASS，所有模块图 0 解析错误。3) `deno run --sloppy-imports` 运行时兼容测试（`verify_runtime.ts`）PASS，覆盖 10 家注册表、13 个演示卡片、旧 `antigravity:*` 小组件参数降级、旧 `antigravity` 运行记录过滤、含旧 `antigravity` 账号与偏好键的备份还原跳过与清理。未在 iOS Scripting 真机运行，也无官方 `scripting` 类型声明包执行完整 `tsc` 类型检查。
+- 是否已推送远端：否，仅本地提交在功能分支 `feat/remove-antigravity-tos`，待 LC 确认。
+- 跨仓库联动影响：无
+- 可迁移经验：[Cue: 从多平台应用移除某个已上线 Provider 时] -> [Lesson: 除删除注册表与资源外，必须同步排查 `Storage` 持久化消费端（如 `logger.ts`/`LogPage.tsx` 的历史运行记录与 `backup-package.ts` 的旧偏好键），否则升级后读取遗留枚举值会触发 `providerMeta(id)` 空引用崩溃]

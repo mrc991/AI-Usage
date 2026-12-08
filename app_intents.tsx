@@ -28,12 +28,6 @@ export const RefreshAIUsageClaudeIntent = AppIntentManager.register({
   perform: async () => refreshProviderIntent("claude"),
 });
 
-export const RefreshAIUsageAntigravityIntent = AppIntentManager.register({
-  name: "RefreshAIUsageAntigravityIntent",
-  protocol: AppIntentProtocol.AppIntent,
-  perform: async () => refreshProviderIntent("antigravity"),
-});
-
 export const RefreshAIUsageCursorIntent = AppIntentManager.register({
   name: "RefreshAIUsageCursorIntent",
   protocol: AppIntentProtocol.AppIntent,

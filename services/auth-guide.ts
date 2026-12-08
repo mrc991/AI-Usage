@@ -17,7 +17,6 @@ const CALLBACK_COPY: Partial<Record<ProviderId, [string, string, string, string?
   codex: ["ChatGPT", "复制回调地址", "授权后可能出现打不开的 localhost 页面，这是正常的。请复制地址栏中的完整地址。", "localhost:1455/auth/callback?code=…&state=…"],
   grok: ["xAI", "复制授权结果", "复制完整回调地址；若页面显示一次性授权码，也可复制该授权码。", "127.0.0.1:56122/callback?code=…"],
   claude: ["Anthropic", "复制授权码", "在授权结果页点击 Copy Code，复制完整授权码。", "code#state"],
-  antigravity: ["Google", "复制回调地址", "授权后可能出现打不开的 localhost 页面，这是正常的。请复制地址栏中的完整地址。", "localhost:51121/oauth-callback?code=…&state=…"],
 };
 
 const CONSOLE_NAMES: Partial<Record<ProviderId, [string, string]>> = {

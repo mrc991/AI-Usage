@@ -10,10 +10,6 @@ import {
   getSettings as getClaudeSettings,
   setReloadMinutes as setClaudeReloadMinutes,
 } from "../providers/claude/credentials";
-import {
-  getSettings as getAntigravitySettings,
-  setReloadMinutes as setAntigravityReloadMinutes,
-} from "../providers/antigravity/credentials";
 
 const DISPLAY_KEY = "ai_usage_display_settings_v1";
 
@@ -140,7 +136,6 @@ function migrateLegacyWidgetSettings(): void {
   getCodexSettings();
   getGrokSettings();
   getClaudeSettings();
-  getAntigravitySettings();
 }
 
 export type StorageWriteResult<T> =
@@ -156,8 +151,7 @@ export function getAppDisplaySettings(): AppDisplaySettings {
       const fallback =
         getCodexSettings().reloadMinutes ||
         getGrokSettings().reloadMinutes ||
-        getClaudeSettings().reloadMinutes ||
-        getAntigravitySettings().reloadMinutes;
+        getClaudeSettings().reloadMinutes;
       return { ...DEFAULT_SETTINGS, reloadMinutes: clampMinutes(fallback) };
     }
     const chromeStyle = normalizeChromeStyle(
@@ -193,7 +187,6 @@ export function setAppReloadMinutes(
     setCodexReloadMinutes(next.reloadMinutes);
     setGrokReloadMinutes(next.reloadMinutes);
     setClaudeReloadMinutes(next.reloadMinutes);
-    setAntigravityReloadMinutes(next.reloadMinutes);
   }
   return { ok: true, value: next };
 }

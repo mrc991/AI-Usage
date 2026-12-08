@@ -4,7 +4,6 @@ export const PROVIDER_IDS = [
   "codex",
   "grok",
   "claude",
-  "antigravity",
   "cursor",
   "kimi",
   "copilot",
@@ -110,15 +109,6 @@ export const PROVIDER_META: Record<ProviderId, ProviderMeta> = {
     subtitle: "连接 Anthropic 账户，查看 5 小时与每周用量。",
     accent: "#D97757",
     pastePlaceholder: "粘贴 code#state",
-    capabilities: { widget: true },
-  },
-  antigravity: {
-    id: "antigravity",
-    title: "Antigravity",
-    connectTitle: "连接 Google Antigravity 账户",
-    subtitle: "连接 Google 账户，查看 Antigravity 的模型配额与重置时间。",
-    accent: "#3B82F6",
-    pastePlaceholder: "localhost:51121/oauth-callback?code=…&state=…",
     capabilities: { widget: true },
   },
   cursor: {
