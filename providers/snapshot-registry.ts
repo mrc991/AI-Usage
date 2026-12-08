@@ -5,6 +5,8 @@ import { normalizeUsageSnapshot as normalizeGrokUsage } from "./grok/normalize";
 import type { UsageSnapshot as GrokSnapshot } from "./grok/types";
 import { normalizeUsageSnapshot as normalizeClaudeUsage } from "./claude/normalize";
 import type { UsageSnapshot as ClaudeSnapshot } from "./claude/types";
+import { normalizeUsageSnapshot as normalizeAntigravityUsage } from "./antigravity/normalize";
+import type { UsageSnapshot as AntigravitySnapshot } from "./antigravity/types";
 import { normalizeUsageSnapshot as normalizeCursorUsage } from "./cursor/normalize";
 import type { UsageSnapshot as CursorSnapshot } from "./cursor/types";
 import { normalizeUsageSnapshot as normalizeKimiUsage } from "./kimi/normalize";
@@ -61,6 +63,10 @@ const DEFINITIONS = {
     prefix: "ai_usage_claude_cache_v1",
     normalize: normalizeClaudeUsage,
   } satisfies CacheDefinition<ClaudeSnapshot>,
+  antigravity: {
+    prefix: "ai_usage_antigravity_cache_v1",
+    normalize: normalizeAntigravityUsage,
+  } satisfies CacheDefinition<AntigravitySnapshot>,
   cursor: {
     prefix: "ai_usage_cursor_cache_v3",
     normalize: normalizeCursorUsage,
@@ -160,6 +166,11 @@ export const SNAPSHOT_PROVIDERS = {
   claude: {
     ...ACCOUNT_PROVIDERS.claude,
     cache: (profileId: string) => readSnapshot(profileId, DEFINITIONS.claude),
+  },
+  antigravity: {
+    ...ACCOUNT_PROVIDERS.antigravity,
+    cache: (profileId: string) =>
+      readSnapshot(profileId, DEFINITIONS.antigravity),
   },
   cursor: {
     ...ACCOUNT_PROVIDERS.cursor,

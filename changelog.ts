@@ -6,6 +6,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.2",
+    date: "2026-12-08",
+    changes: [
+      "以合规方式恢复 Antigravity 卡片与全尺寸小组件样式：改用个人私有快照地址读取本机未修改官方 CLI `agy usage --output-format json`（适合经 Tailscale 内网访问），不含任何 Google OAuth 凭据、内部接口调用或伪造客户端指纹。",
+      "仓库新增跨平台桥接脚本 `tools/agy-usage-bridge.py`（支持 `--tailscale`、Bearer Token、5 分钟缓存冷却、单飞行去重与 Magpie 隔离账号 `--home`），并支持在账号详情页修改本地账户名称。",
+      "兼容旧版备份升级：导入 1.9.0 历史加密备份时自动跳过仅含旧 Google OAuth 凭据的 Antigravity 条目，仅还原新的私有快照配置。",
+    ],
+  },
+  {
     version: "1.9.1",
     date: "2026-12-08",
     changes: [

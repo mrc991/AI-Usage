@@ -240,13 +240,18 @@ export async function runBackupImportFlow(
 
     // 5. 确认合并
     const rawAccounts = payload.data.accounts || [];
-    const supportedCount = rawAccounts.filter((item) =>
-      PROVIDER_IDS.includes(item.provider as ProviderId),
-    ).length;
+    const supportedCount = rawAccounts.filter((item) => {
+      if (!PROVIDER_IDS.includes(item.provider as ProviderId)) return false;
+      if (item.provider === "antigravity") {
+        const endpoint = item.secrets?.endpoint_url;
+        return typeof endpoint === "string" && endpoint.trim().length > 0;
+      }
+      return true;
+    }).length;
     const skippedCount = rawAccounts.length - supportedCount;
     const skippedNotice =
       skippedCount > 0
-        ? `（另有 ${skippedCount} 个已移除平台的旧账号将自动跳过）`
+        ? `（另有 ${skippedCount} 个旧版/不受支持的账号将自动跳过）`
         : "";
     const confirmed = await Dialog.confirm({
       title: "确认恢复数据",

@@ -2,6 +2,7 @@ import { ACCOUNT_PROVIDERS } from "./account-registry";
 import * as CodexAccounts from "./codex/accounts";
 import * as GrokAccounts from "./grok/accounts";
 import * as ClaudeAccounts from "./claude/accounts";
+import * as AntigravityAccounts from "./antigravity/accounts";
 import {
   fetchUsage as fetchCodexUsage,
   getCachedUsage as getCodexCache,
@@ -44,6 +45,20 @@ import {
 } from "./claude/oauth";
 import { normalizeUsageSnapshot as normalizeClaudeUsage } from "./claude/normalize";
 import { clearProfileSettings as clearClaudeSettings } from "./claude/credentials";
+import {
+  fetchUsage as fetchAntigravityUsage,
+  getCachedUsage as getAntigravityCache,
+  clearUsageCache as clearAntigravityCache,
+} from "./antigravity/api";
+import {
+  startAntigravityLogin,
+  completeAntigravityLogin,
+  clearPendingAuth as clearAntigravityPending,
+  getPendingAuthProfileId as getAntigravityPending,
+  hasPendingAuth as hasAntigravityPending,
+} from "./antigravity/auth";
+import { normalizeUsageSnapshot as normalizeAntigravityUsage } from "./antigravity/normalize";
+import { clearProfileSettings as clearAntigravitySettings } from "./antigravity/credentials";
 import * as CursorAccounts from "./cursor/accounts";
 import {
   fetchUsage as fetchCursorUsage,
@@ -218,6 +233,28 @@ export const PROVIDER_REGISTRY = {
       clearCache: clearClaudeCache,
     },
     clearSettings: clearClaudeSettings,
+  },
+  antigravity: {
+    ...ACCOUNT_PROVIDERS.antigravity,
+    ensure: AntigravityAccounts.ensureAccountMigration,
+    create: AntigravityAccounts.createAccount,
+    remove: AntigravityAccounts.deleteAccount,
+    auth: {
+      start: startAntigravityLogin,
+      complete: completeAntigravityLogin,
+      clearPending: clearAntigravityPending,
+      pendingId: getAntigravityPending,
+      hasPending: hasAntigravityPending,
+    },
+    usage: {
+      fetch: fetchAntigravityUsage,
+      cache: (profileId: string) => {
+        const snapshot = getAntigravityCache(profileId);
+        return snapshot ? normalizeAntigravityUsage(snapshot) : null;
+      },
+      clearCache: clearAntigravityCache,
+    },
+    clearSettings: clearAntigravitySettings,
   },
   cursor: {
     ...ACCOUNT_PROVIDERS.cursor,

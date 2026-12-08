@@ -32,6 +32,7 @@ const PROVIDER_SECRET_FIELDS: Record<ProviderId, string[]> = {
     "expires_at",
     "account_id",
   ],
+  antigravity: ["endpoint_url", "bearer_token"],
   cursor: [
     "access_token",
     "refresh_token",
@@ -62,6 +63,7 @@ const PROVIDER_SECRET_PREFIXES: Record<ProviderId, string> = {
   codex: "ai_usage_codex_profile",
   claude: "ai_usage_claude_profile",
   grok: "ai_usage_grok_profile",
+  antigravity: "ai_usage_antigravity_profile",
   cursor: "ai_usage_cursor_profile",
   kimi: "ai_usage_kimi_profile",
   copilot: "ai_usage_copilot_profile",
@@ -75,6 +77,7 @@ const PROVIDER_REGISTRY_KEYS: Record<ProviderId, string> = {
   codex: "ai_usage_codex_account_registry_v1",
   claude: "ai_usage_claude_account_registry_v1",
   grok: "ai_usage_grok_account_registry_v1",
+  antigravity: "ai_usage_antigravity_account_registry_v1",
   cursor: "ai_usage_cursor_account_registry_v1",
   kimi: "ai_usage_kimi_account_registry_v1",
   copilot: "ai_usage_copilot_account_registry_v1",
@@ -400,6 +403,14 @@ export function restoreBackupPayload(payload: BackupPayload): RestoreSummary {
   const accountsByProvider = new Map<ProviderId, BackupAccountItem[]>();
   for (const item of payload.data.accounts || []) {
     if (!PROVIDER_IDS.includes(item.provider as ProviderId)) {
+      skipped++;
+      continue;
+    }
+    // 旧版 1.9.0 备份里仅含 Google OAuth 凭据而无快照 endpoint_url 的 Antigravity 条目自动跳过。
+    if (
+      item.provider === "antigravity" &&
+      !secretText(item.secrets?.endpoint_url)
+    ) {
       skipped++;
       continue;
     }

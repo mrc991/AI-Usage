@@ -342,6 +342,30 @@ export function AuthSheetView(props: {
                 </AuthGuideStep>
               </GlassGroup></Section>
             </>
+          ) : guide.kind === "endpoint" ? (
+            <>
+              <Section listRowBackground={glassRowBackground}><GlassGroup>
+                <AuthGuideStep number={1} title={guide.openTitle} detail={guide.openDetail} active={!sheet.authorizationInput}>
+                  {guide.example ? <HStack alignment="top" spacing={6}
+                    frame={{ maxWidth: "infinity", alignment: "leading" }}
+                    padding={{ leading: AUTH_GUIDE_ICON_COLUMN + 10 }}>
+                    <Image systemName="network" font={13} foregroundStyle="secondaryLabel" />
+                    <Text font={12} foregroundStyle="secondaryLabel" monospaced>{guide.example}</Text>
+                  </HStack> : null}
+                </AuthGuideStep>
+              </GlassGroup></Section>
+              <Section listRowBackground={glassRowBackground}><GlassGroup>
+                <AuthGuideStep number={2} title={guide.resultTitle} detail={guide.resultDetail}
+                  active={Boolean(sheet.authorizationInput) || state === "checking"}>
+                  {inputArea()}
+                  {sheet.authorizationInput.trim() ? (
+                    <AuthGuideAction title="验证并连接" tint={tint}
+                      disabled={busy}
+                      action={() => { submitInput(sheet.authorizationInput.trim()); }} />
+                  ) : null}
+                </AuthGuideStep>
+              </GlassGroup></Section>
+            </>
           ) : (
             <>
               <Section listRowBackground={glassRowBackground}><GlassGroup>

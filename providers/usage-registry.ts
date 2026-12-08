@@ -4,6 +4,7 @@ import { ACCOUNT_PROVIDERS } from "./account-registry";
 import { fetchUsage as fetchCodexUsage } from "./codex/api";
 import { fetchUsage as fetchGrokUsage } from "./grok/api";
 import { fetchUsage as fetchClaudeUsage } from "./claude/api";
+import { fetchUsage as fetchAntigravityUsage } from "./antigravity/api";
 import { fetchUsage as fetchCursorUsage } from "./cursor/api";
 import { fetchUsage as fetchKimiUsage } from "./kimi/api";
 import { fetchUsage as fetchCopilotUsage } from "./copilot/api";
@@ -14,6 +15,7 @@ import { fetchUsage as fetchDeepseekUsage } from "./deepseek/api";
 import { normalizeUsageSnapshot as normalizeCodexUsage } from "./codex/normalize";
 import { normalizeUsageSnapshot as normalizeGrokUsage } from "./grok/normalize";
 import { normalizeUsageSnapshot as normalizeClaudeUsage } from "./claude/normalize";
+import { normalizeUsageSnapshot as normalizeAntigravityUsage } from "./antigravity/normalize";
 import { normalizeUsageSnapshot as normalizeCursorUsage } from "./cursor/normalize";
 import { normalizeUsageSnapshot as normalizeKimiUsage } from "./kimi/normalize";
 import { normalizeUsageSnapshot as normalizeCopilotUsage } from "./copilot/normalize";
@@ -37,6 +39,10 @@ export const USAGE_PROVIDERS = {
   claude: {
     ...ACCOUNT_PROVIDERS.claude,
     fetch: fetchClaudeUsage,
+  },
+  antigravity: {
+    ...ACCOUNT_PROVIDERS.antigravity,
+    fetch: fetchAntigravityUsage,
   },
   cursor: {
     ...ACCOUNT_PROVIDERS.cursor,
@@ -121,6 +127,10 @@ export const WIDGET_REFRESH_PROVIDERS = {
   codex: withSnapshot(USAGE_PROVIDERS.codex, normalizeCodexUsage),
   grok: withSnapshot(USAGE_PROVIDERS.grok, normalizeGrokUsage),
   claude: withSnapshot(USAGE_PROVIDERS.claude, normalizeClaudeUsage),
+  antigravity: withSnapshot(
+    USAGE_PROVIDERS.antigravity,
+    normalizeAntigravityUsage,
+  ),
   cursor: withSnapshot(USAGE_PROVIDERS.cursor, normalizeCursorUsage),
   kimi: withSnapshot(USAGE_PROVIDERS.kimi, normalizeKimiUsage),
   copilot: withSnapshot(USAGE_PROVIDERS.copilot, normalizeCopilotUsage),

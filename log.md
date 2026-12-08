@@ -52,3 +52,14 @@
 - 是否已推送远端：是，已推送 `origin/feat/remove-antigravity-tos`（`5af9d69`，仓库 `https://github.com/mrc991/AI-Usage`），本条 `log.md` 提交随后同步推送到同一功能分支。
 - 跨仓库联动影响：无
 - 可迁移经验：无
+
+## 2026-12-08
+
+- 任务目标：按合规方案恢复 Antigravity 卡片与小组件样式（`1.9.2`），改为经 Tailscale / 私有地址读取本机未修改官方 CLI `agy usage --output-format json` 快照，并新增跨平台桥接脚本 `tools/agy-usage-bridge.py`（本机不装常驻服务）。
+- 分支名：feat/antigravity-agy-cli-bridge
+- 修改文件：恢复 `assets/antigravity-dark.png`、`assets/antigravity-light.png`、`assets/watermark-antigravity.png`、`providers/antigravity/{badge,credentials,normalize,plan-label,types,window-titles}.ts`；重写 `providers/antigravity/{accounts,api,auth,parsing}.ts`；新增 `tools/agy-usage-bridge.py`；修改 `models.ts`、`app_intents.tsx`、`providers/{registry,account-registry,usage-registry,snapshot-registry,badge-registry}.ts`、`components/{provider-logos.ts,AuthSheetView.tsx}`、`pages/AccountDetailPage.tsx`、`widget/{watermarks.ts,dashboard/window-titles.ts}`、`services/{demo,settings,auth-callback-input,auth-guide,backup-package,backup-service}.ts`、`script.json`、`changelog.ts`、`README.md`、`AI-Usage.scripting`、`log.md`。
+- 改动内容与原因：参考 Magpie `@magpie-community/opencode-agy-tui-auth/usage.mjs` 合规架构，手机脚本端彻底不含 Google OAuth 凭据、内部 `v1internal` 接口与伪造 UA，改为通过 `endpoint` 引导形态粘贴个人私有快照地址（自动提取并分离 `?token=` / `#token=` / 空格 Token 至 Keychain `bearer_token`，拦截直连 Google 域名和旧回调地址，并将 `agy usage --json` 对满额未启动窗口返回的 `1970-01-01T00:00:00Z` 归一化为 `null`）；配套跨平台 `tools/agy-usage-bridge.py` 仅按需调用官方 `agy usage --output-format json`（默认 5 分钟缓存 + 60s 强制冷却 + 单飞行去重 + 45s 超时 + 屏蔽浏览器弹窗 + `--tailscale` 自动探测 + `--home` 支持 Magpie 隔离账号）；备份还原自动跳过仅含旧版 OAuth 凭据的 1.9.0 Antigravity 条目。版本升至 `1.9.2`，打包时排除 `tools/`。
+- 验证命令及结果：1) Python 静态与归档扫描（`verify_b_static.py`）PASS：`AI-Usage.scripting` 共 241 项、`zipfile.testzip()` 无损坏、不含 `tools/`、`script.json` 为 `1.9.2`；归档与 `tools/agy-usage-bridge.py` 扫描 `googleapis.com`/`cloudcode-pa`/`GOCSPX-`/`1071006060591`/`51121`/`loadCodeAssist`/`retrieveUserQuotaSummary`/`accounts.google.com`/`vscode/1.X.X`/`antigravity/hub/` 均 0 命中；201 个 `.ts/.tsx` 相对导入 0 断链；其余 10 家 `providers/*/` 0 改动；LF 保持不变。2) `deno info --json --sloppy-imports` 校验 5 个入口（`index.tsx` 176 模块、`widget.tsx` 159、`intent.tsx` 113、`home_screen_default_ui.tsx` 176、`app_intents.tsx` 113）PASS，0 解析错误。3) 端到端联调（临时启动 `tools/agy-usage-bridge.py` 监听 `127.0.0.1:19876` 调用本机真实 `agy 1.5.25`，Deno 运行 `verify_b_e2e.ts`）PASS：`/health` 200、无/错 Token 401、带 Token 连接并真实解析出 Gemini 5h/7d 与 Claude/GPT 5h/7d 四个窗口（满额 5h 零值时间正确置 `null`）、二次请求命中 5 分钟缓存（`cached=true`）、新备份导出还原与旧版 OAuth 备份跳过均通过。未在 iOS Scripting 真机运行，也无官方 `scripting` 类型声明运行完整 `tsc`。
+- 是否已推送远端：否，仅本地提交在功能分支 `feat/antigravity-agy-cli-bridge`，待 LC 确认。
+- 跨仓库联动影响：无
+- 可迁移经验：[Cue: 解析官方 `agy usage --output-format json` 的 `reset_time` 字段时] -> [Lesson: 尚未消耗的满额 5h 桶会返回 `1970-01-01T00:00:00Z`（epoch 0），解析器必须过滤 `ms <= 0` 为 `null`，否则 UI 会将其渲染为已过期或数十年前的时间]

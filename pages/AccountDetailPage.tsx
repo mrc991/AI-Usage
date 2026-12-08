@@ -33,6 +33,7 @@ import {
   setWindowShownInOverview,
 } from "../services/app-overview-prefs";
 import { updateProfileIdentity as updateDeepseekProfileIdentity } from "../providers/deepseek/accounts";
+import { updateProfileIdentity as updateAntigravityProfileIdentity } from "../providers/antigravity/accounts";
 import {
   isWindowSelectedForWidget,
   toggleWidgetWindowSelection,
@@ -92,20 +93,28 @@ export function AccountDetailPage(props: {
   const [accountName, setAccountName] = useState(props.account.name);
   const meta = providerMeta(props.provider);
   const fixedLayout = Boolean(meta.capabilities.fixedWidgetLayout);
+  const renameable =
+    props.provider === "deepseek" || props.provider === "antigravity";
   const title = props.account.email ||
-    (props.provider === "deepseek" ? accountName : props.account.name);
+    (renameable ? accountName : props.account.name);
 
-  async function renameDeepseekAccount() {
+  async function renameAccount() {
     const value = await Dialog.prompt({
       title: "账户名称",
-      message: "API Key 不返回账户邮箱，可设置名称区分多个账户。",
+      message:
+        props.provider === "deepseek"
+          ? "API Key 不返回账户邮箱，可设置名称区分多个账户。"
+          : "快照接口未提供邮箱时，可设置名称区分多个 agy 账号。",
       defaultValue: accountName,
       cancelLabel: "取消",
       confirmLabel: "保存",
     });
     if (value == null || !value.trim()) return;
     try {
-      const saved = updateDeepseekProfileIdentity(props.account.id, { name: value.trim() });
+      const saved =
+        props.provider === "deepseek"
+          ? updateDeepseekProfileIdentity(props.account.id, { name: value.trim() })
+          : updateAntigravityProfileIdentity(props.account.id, { name: value.trim() });
       setAccountName(saved.name);
       props.onOverviewChange();
       changed();
@@ -214,10 +223,10 @@ export function AccountDetailPage(props: {
             <>
               <GlassDivider />
               <DetailActionRow title="重新授权" action={props.onReauthorize} />
-              {props.provider === "deepseek" ? (
+              {renameable ? (
                 <>
                   <GlassDivider />
-                  <DetailActionRow title="修改账户名称" action={renameDeepseekAccount} />
+                  <DetailActionRow title="修改账户名称" action={renameAccount} />
                 </>
               ) : null}
             </>
