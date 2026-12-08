@@ -41,13 +41,13 @@ export function authGuideCopy(provider: ProviderId, region: AuthGuideRegion = "c
   if (provider === "antigravity") {
     return {
       kind: "endpoint",
-      openTitle: "启动本机 agy 快照服务",
-      openDetail: "在已登录官方 agy CLI 的电脑上运行仓库中的 tools/agy-usage-bridge.py（通过 Tailscale 私有地址提供只读快照）。",
+      openTitle: "连接本机 Magpie agy-tui 快照",
+      openDetail: "通过 Tailscale 访问本机 Magpie agy-tui 桥接服务（:18765/usage）或 Magpie 只读网关（:3425/v1/magpie/quotas），不触碰 Google OAuth。",
       openLabel: "",
       resultTitle: "填写快照服务地址",
-      resultDetail: "支持 http://100.x.x.x:18765/usage，如开启 Token 鉴权可在地址后加空格粘贴 Token 或使用 ?token=。",
+      resultDetail: "支持 http://100.x.x.x:18765/usage 或 :3425/v1/magpie/quotas，开启 Token 时在地址后加空格粘贴 Token 或使用 ?token=。",
       inputTitle: "快照地址",
-      example: "http://100.x.x.x:18765/usage",
+      example: "http://100.x.x.x:18765/usage <Token>",
     };
   }
   if (provider === "zai" || provider === "minimax" || provider === "deepseek") {

@@ -63,3 +63,14 @@
 - 是否已推送远端：否，仅本地提交在功能分支 `feat/antigravity-agy-cli-bridge`，待 LC 确认。
 - 跨仓库联动影响：无
 - 可迁移经验：[Cue: 解析官方 `agy usage --output-format json` 的 `reset_time` 字段时] -> [Lesson: 尚未消耗的满额 5h 桶会返回 `1970-01-01T00:00:00Z`（epoch 0），解析器必须过滤 `ms <= 0` 为 `null`，否则 UI 会将其渲染为已过期或数十年前的时间]
+
+## 2026-12-08
+
+- 任务目标：将 Antigravity 接入升级为原生支持 Magpie `agy-tui`（`1.9.3`），升级 `tools/agy-usage-bridge.py` 默认走 `magpie quota refresh agy-tui --json`，发布到 `main` 并在 `LCdeMac-Mini` 部署 Tailscale 专属 `launchd` 服务。
+- 分支名：feat/magpie-agy-tui-tailscale
+- 修改文件：`providers/antigravity/{parsing.ts,api.ts,window-titles.ts}`、`models.ts`、`services/auth-guide.ts`、`tools/agy-usage-bridge.py`、`script.json`、`changelog.ts`、`README.md`、`AI-Usage.scripting`、`log.md`。
+- 改动内容与原因：1) `providers/antigravity/parsing.ts` 与 `api.ts` 新增原生 Magpie 额度格式解析（支持 `/v1/magpie/quotas` 与 `magpie quota refresh agy-tui --json`），自动筛选 `aside: true` 的 4 个池子窗口并支持 `#user=` 筛选、`Claude & GPT` 规范化为 `Claude/GPT`、`:3425` 自动补全 `/v1/magpie/quotas`；2) `tools/agy-usage-bridge.py` 默认 `--source magpie` 调用 `magpie quota refresh agy-tui --json`（同步更新本机 Magpie 缓存，5 分钟冷却 + 单飞行去重），同时为 `--source agy --home` 自动注入 `SSH_CONNECTION`/`AGY_CLI_DISABLE_AUTO_UPDATE` 对齐 Magpie `agyEnv`，并增加开机等待 Tailscale 网卡重试；3) 升至 `1.9.3` 并重新打包 `AI-Usage.scripting`（不含 `tools/`）。
+- 验证命令及结果：1) `verify_b_static.py` PASS：`AI-Usage.scripting` 241 项、`testzip()` 无损坏、不含 `tools/`、`script.json=1.9.3`、禁止模式 0 命中、201 个 `.ts/.tsx` 相对导入 0 断链、其余 10 家 0 改动；2) `deno info --json --sloppy-imports` 5 入口全 0 错误；3) `verify_c_e2e.ts` 实测 PASS：直连本机 `127.0.0.1:3425/v1/magpie/quotas` 解析出 4 池子窗口，且启动 `tools/agy-usage-bridge.py --source magpie` 实测 401 鉴权拦截、200 实时刷新与二次 5 分钟缓存命中均通过。未在 iOS Scripting 真机跑 UI 渲染与完整 `tsc`。
+- 是否已推送远端：随本次方案 C 授权，本提交随后推送 `origin/feat/magpie-agy-tui-tailscale` 并经 GitHub PR rebase 合并至 `main`。
+- 跨仓库联动影响：无（将在 `9.tools/infra/DEVICES.md` 记录本机 `LCdeMac-Mini` 新增的 Tailscale 桥接端口与回滚命令）
+- 可迁移经验：[Cue: 在 macOS 上用独立 `HOME` 调用官方 `agy` CLI 读取 Magpie `agy-tui` 隔离账号时] -> [Lesson: 必须同时设置 `SSH_CONNECTION="127.0.0.1 0 127.0.0.1 0"`，否则 `agy` 会回退读取系统公共钥匙串而非隔离目录中的凭据文件]

@@ -6,6 +6,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.3",
+    date: "2026-12-08",
+    changes: [
+      "Antigravity 原生支持解析 Magpie `agy-tui` 额度响应（支持经 Tailscale 访问 `tools/agy-usage-bridge.py` 实时刷新 `magpie quota refresh agy-tui --json`，或直连 Magpie 只读网关 `/v1/magpie/quotas`），自动筛选 4 个池子窗口并支持 `#user=` 多账号筛选。",
+      "`tools/agy-usage-bridge.py` 默认切换为 `--source magpie`（实时触发 Magpie `agy-tui` 刷新并同步更新本机 Magpie 额度缓存），同时为 `--source agy --home` 补齐 `SSH_CONNECTION` 凭据隔离与开机 Tailscale 网卡等待重试。",
+    ],
+  },
+  {
     version: "1.9.2",
     date: "2026-12-08",
     changes: [

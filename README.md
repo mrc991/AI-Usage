@@ -6,7 +6,7 @@ Scripting 远程导入地址：
 https://raw.githubusercontent.com/mrc991/AI-Usage/main/AI-Usage.scripting
 ```
 
-本仓库基于上游 [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting/tree/main/AI%20Usage) 的 AI Usage `1.9.0`（`7049215`）。为遵守 Google 服务条款，`1.9.2` 移除了原版硬编码 Google OAuth 凭据与内部私有接口调用，将 Antigravity 改写为**经 Tailscale / 私有地址读取本机官方 `agy usage --output-format json` 快照**的合规架构，完整保留原有 UI / 小组件样式与其他 10 个平台。
+本仓库基于上游 [StarYunLee/Scripting](https://github.com/StarYunLee/Scripting/tree/main/AI%20Usage) 的 AI Usage `1.9.0`（`7049215`）。为遵守 Google 服务条款，`1.9.2` 起移除了原版硬编码 Google OAuth 凭据与内部私有接口调用，`1.9.3` 将 Antigravity 升级为**经 Tailscale 读取本机 Magpie `agy-tui`（或官方 `agy usage --output-format json`）只读快照**的合规架构，完整保留原有 UI / 小组件样式与其他 10 个平台。
 
 <table>
   <thead>
@@ -33,9 +33,9 @@ https://raw.githubusercontent.com/mrc991/AI-Usage/main/AI-Usage.scripting
   </tbody>
 </table>
 
-面向 [Scripting App](https://scriptingapp.github.io/) 的非官方多平台 AI 用量应用。把 Codex、Grok、Claude、Antigravity（官方 `agy` CLI 快照桥接）、Cursor、Kimi Code、GitHub Copilot、Z.ai、MiniMax、WorkBuddy 与 DeepSeek 的多账号用量、主屏幕小组件和自动刷新集中在一个应用里。
+面向 [Scripting App](https://scriptingapp.github.io/) 的非官方多平台 AI 用量应用。把 Codex、Grok、Claude、Antigravity（经 Tailscale 访问本机 Magpie `agy-tui` / 官方 `agy` CLI 快照）、Cursor、Kimi Code、GitHub Copilot、Z.ai、MiniMax、WorkBuddy 与 DeepSeek 的多账号用量、主屏幕小组件和自动刷新集中在一个应用里。
 
-当前版本：`1.9.2`
+当前版本：`1.9.3`
 
 > 本项目不是 OpenAI、xAI、Anthropic、Google 或 Scripting App 官方产品，与上述平台无隶属或合作关系。
 
@@ -100,7 +100,7 @@ https://raw.githubusercontent.com/mrc991/AI-Usage/main/AI-Usage.scripting
 | Codex | ChatGPT OAuth 回调 | 授权后地址栏中的完整回调地址 |
 | Grok | xAI OAuth 回调 | 完整回调地址，或页面显示的一次性授权码 |
 | Claude | Anthropic OAuth | 授权结果页的 `code#state` 授权码 |
-| Antigravity | 个人 `agy` 快照地址（Tailscale / 私有网） | 本机 `tools/agy-usage-bridge.py` 暴露的 `/usage` 地址（可选 Bearer Token） |
+| Antigravity | Tailscale Magpie `agy-tui` 快照地址 | 本机 `tools/agy-usage-bridge.py` 的 `/usage` 地址，或 Magpie 只读网关 `/v1/magpie/quotas`（可选 Bearer Token） |
 | Cursor | 内嵌授权页登录 | 关闭授权页后自动检查，无需粘贴 |
 | Kimi Code | 设备授权 | 关闭授权页后自动检查，无需粘贴 |
 | GitHub Copilot | GitHub 设备授权 | 应用显示的设备码；关闭授权页后自动检查，最多等待 10 秒 |
@@ -114,11 +114,11 @@ https://raw.githubusercontent.com/mrc991/AI-Usage/main/AI-Usage.scripting
 - 回调型授权出现打不开的 `localhost` 页面是正常现象，复制地址栏中的完整地址即可。
 - 回调型 OAuth 临时状态有效期为 10 分钟，设备授权与控制台密钥验证通常为 15 分钟；Authorization Code 通常只能交换一次。
 - 授权失败或超时后，按引导页提示继续或重新开始，不需要删除账号。
-- **Antigravity 个人桥接服务**：在已登录官方 `agy` CLI（`>= 1.5.22`）的电脑上运行 `tools/agy-usage-bridge.py`（仅调用未修改官方命令 `agy usage --output-format json`，默认 5 分钟缓存冷却与单飞行去重）：
+- **Antigravity Tailscale 桥接（推荐默认走 Magpie `agy-tui`）**：在运行 Magpie `agy-tui` 的电脑上启动 `tools/agy-usage-bridge.py`（默认 `--source magpie`，按需调用 `magpie quota refresh agy-tui --json`，5 分钟缓存冷却 + 单飞行去重，并同步更新本机 Magpie 额度缓存）：
   ```bash
   python3 tools/agy-usage-bridge.py --tailscale --port 18765 --token-file ~/.config/agy-usage-bridge/token --plan "Google AI Pro"
   ```
-  然后在手机端「添加账号 → Antigravity」粘贴 `http://<Tailscale_IP>:18765/usage <你的Token>`（或 `?token=...`）即可。支持通过 `--home` 指向 Magpie `agy-tui` 隔离账号目录。
+  然后在手机端「添加账号 → Antigravity」粘贴 `http://<Tailscale_IP>:18765/usage <你的Token>`（或 `?token=...`）即可。如需直接调官方 `agy` CLI，可传 `--source agy`（配 `--home` 时自动启用 `SSH_CONNECTION` 凭据隔离）；也支持直接填 Magpie 只读网关 `http://<Tailscale_IP>:3425/v1/magpie/quotas <只读Key>`（多账号可附 `#user=<标识>`）。
 - WorkBuddy 只接入浏览器账户授权，不提供 desktop 本地登录或 API Key 方式；组件采用固定布局，不提供额度窗口选择。
 - DeepSeek 只读取账户余额，不发起模型生成请求；币种按接口返回自动显示，不提供手动设置。
 
@@ -214,7 +214,7 @@ https://raw.githubusercontent.com/mrc991/AI-Usage/main/AI-Usage.scripting
 | Codex | OpenAI OAuth 与 ChatGPT 内部用量接口 |
 | Grok | xAI OAuth 与 Grok Build / CLI 订阅额度接口 |
 | Claude | Anthropic OAuth 与 Claude Code 用量接口 |
-| Antigravity | 本机未修改官方 CLI `agy usage --output-format json`（经用户自有 Tailscale / 私有桥接脚本读取，手机端不直连 Google） |
+| Antigravity | 本机 Magpie `agy-tui`（底层调用未修改官方 CLI `agy usage --output-format json`，经用户自有 Tailscale 私有桥接读取，手机端不直连 Google） |
 | Cursor | Cursor 账户授权与用量接口 |
 | Kimi Code | Kimi Code 设备授权与额度接口 |
 | GitHub Copilot | GitHub 设备授权与 Copilot 用量接口 |

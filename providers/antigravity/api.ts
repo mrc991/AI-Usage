@@ -13,6 +13,7 @@ import { displayAntigravityPlanLabel } from "./plan-label";
 import { quotaSummaryWindows } from "./normalize";
 import {
   asObject,
+  extractAccountSelectorFromUrl,
   parseAgyUsagePayload,
   type JsonObject,
   type ParsedAgyUsagePayload,
@@ -99,10 +100,13 @@ function recent(cache: UsageSnapshot | null): boolean {
 }
 
 function buildRequestUrl(endpointUrl: string, force: boolean): string {
-  if (!force) return endpointUrl;
   try {
     const url = new URL(endpointUrl);
-    url.searchParams.set("force", "1");
+    // 清除前端筛选用 hash，避免部分 HTTP 客户端把 fragment 发给服务端。
+    url.hash = "";
+    if (force && !url.pathname.includes("/v1/magpie/")) {
+      url.searchParams.set("force", "1");
+    }
     return url.toString();
   } catch {
     return endpointUrl;
@@ -119,19 +123,20 @@ function buildHeaders(bearerToken: string | null): Record<string, string> {
   return headers;
 }
 
-async function parseJsonBody(response: Response): Promise<JsonObject | null> {
+async function parseJsonBody(response: Response): Promise<unknown> {
   try {
     const text = await response.text();
-    return asObject(JSON.parse(text));
+    return JSON.parse(text) as unknown;
   } catch {
     return null;
   }
 }
 
-function extractBodyMessage(body: JsonObject | null): string | null {
-  if (!body) return null;
+function extractBodyMessage(body: unknown): string | null {
+  const obj = asObject(body);
+  if (!obj) return null;
   for (const key of ["error", "message", "detail"]) {
-    const value = body[key];
+    const value = obj[key];
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return null;
@@ -142,6 +147,7 @@ async function requestBridgeSnapshot(
   bearerToken: string | null,
   force: boolean,
 ): Promise<ParsedAgyUsagePayload> {
+  const accountSelector = extractAccountSelectorFromUrl(endpointUrl);
   let response: Response;
   try {
     response = await fetch(buildRequestUrl(endpointUrl, force), {
@@ -154,7 +160,7 @@ async function requestBridgeSnapshot(
     const reason =
       error instanceof Error && error.message ? `（${error.message}）` : "";
     throw bridgeError(
-      `无法连接个人 agy 快照服务，请检查 Tailscale 与本机服务状态${reason}`,
+      `无法连接个人 Magpie / agy 快照服务，请检查 Tailscale 与本机服务状态${reason}`,
       { code: "network_error" },
     );
   }
@@ -175,23 +181,23 @@ async function requestBridgeSnapshot(
       });
     }
     throw bridgeError(
-      detail || `agy 快照服务返回错误 HTTP ${response.status}`,
+      detail || `快照服务返回错误 HTTP ${response.status}`,
       { status: response.status, code: "http_error" },
     );
   }
 
-  if (!body) {
-    throw bridgeError("agy 快照服务返回的不是合法 JSON", {
+  if (body == null) {
+    throw bridgeError("快照服务返回的不是合法 JSON", {
       status: response.status,
       code: "invalid_json",
     });
   }
 
   try {
-    return parseAgyUsagePayload(body);
+    return parseAgyUsagePayload(body, { accountSelector });
   } catch (error) {
     throw bridgeError(
-      error instanceof Error ? error.message : "agy 快照解析失败",
+      error instanceof Error ? error.message : "Magpie / agy 快照解析失败",
       { status: response.status, code: "invalid_json" },
     );
   }
