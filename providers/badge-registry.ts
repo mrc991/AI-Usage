@@ -1,5 +1,6 @@
 import type { ProviderId } from "../models";
 import type { PlanBadgeResolver } from "./badge-contract";
+import { resolveAntigravityBadge } from "./antigravity/badge";
 import { resolveClaudeBadge } from "./claude/badge";
 import { resolveCodexBadge } from "./codex/badge";
 import { resolveCursorBadge } from "./cursor/badge";
@@ -15,6 +16,7 @@ const BADGE_RESOLVERS = {
   codex: resolveCodexBadge,
   grok: resolveGrokBadge,
   claude: resolveClaudeBadge,
+  antigravity: resolveAntigravityBadge,
   cursor: resolveCursorBadge,
   kimi: resolveKimiBadge,
   copilot: resolveCopilotBadge,

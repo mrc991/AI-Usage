@@ -1,4 +1,5 @@
 import type { ProviderId } from "../models";
+import { parseBridgeConnectionInput } from "../providers/antigravity/parsing";
 
 export type ClipboardPasteAlert = {
   title: string;
@@ -48,6 +49,7 @@ const CLAUDE_ONE_TIME_CODE = /^[A-Za-z0-9._~+/=-]{16,4096}$/;
 export function isPasteCallbackProvider(provider: ProviderId): boolean {
   return (
     provider === "codex" ||
+    provider === "antigravity" ||
     provider === "grok" ||
     provider === "claude" ||
     provider === "zai" ||
@@ -64,6 +66,14 @@ export function looksLikeAuthorizationInput(
   if (!value) return false;
   if (provider === "codex")
     return parseLocalCallback(value, "either", "1455", "/auth/callback");
+  if (provider === "antigravity") {
+    try {
+      parseBridgeConnectionInput(value);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   if (provider === "grok") {
     if (parseLocalCallback(value, "either", "56122", "/callback")) return true;
     return GROK_ONE_TIME_CODE.test(value) && !value.includes("=");
@@ -122,6 +132,12 @@ export function clipboardPasteError(
         message: "请先复制完整 API Key 后再试。",
       };
     }
+    if (provider === "antigravity") {
+      return {
+        title: "未读取到快照地址",
+        message: "请先复制个人 agy 快照服务地址后再试。",
+      };
+    }
     return {
       title: "未读取到授权回调地址",
       message: "请先复制完整回调地址后再试。",
@@ -145,6 +161,19 @@ export function clipboardPasteError(
       title: "API Key 无效",
       message: "请重新复制完整 API Key 后再试。",
     };
+  }
+  if (provider === "antigravity") {
+    try {
+      parseBridgeConnectionInput(value);
+    } catch (error) {
+      return {
+        title: "快照地址无效",
+        message:
+          error instanceof Error
+            ? error.message
+            : "请粘贴有效的 http:// 或 https:// 快照服务地址。",
+      };
+    }
   }
   if (provider === "claude") {
     return {

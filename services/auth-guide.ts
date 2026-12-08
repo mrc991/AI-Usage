@@ -1,6 +1,6 @@
 import type { AuthSheet, ProviderId } from "../models";
 
-export type AuthGuideKind = "callback" | "check" | "device" | "key";
+export type AuthGuideKind = "callback" | "check" | "device" | "key" | "endpoint";
 export type AuthGuideState = "ready" | "checking" | "deferred" | "rejected" | "failed" | "cancelFailed";
 export type AuthGuideCopy = {
   kind: AuthGuideKind;
@@ -38,6 +38,18 @@ export function authGuideCopy(provider: ProviderId, region: AuthGuideRegion = "c
     openDetail: "登录并输入设备码后确认授权。", openLabel: "前往 GitHub 授权",
     resultTitle: "授权结果", resultDetail: "完成确认后会自动检查结果。", inputTitle: "",
   };
+  if (provider === "antigravity") {
+    return {
+      kind: "endpoint",
+      openTitle: "启动本机 agy 快照服务",
+      openDetail: "在已登录官方 agy CLI 的电脑上运行仓库中的 tools/agy-usage-bridge.py（通过 Tailscale 私有地址提供只读快照）。",
+      openLabel: "",
+      resultTitle: "填写快照服务地址",
+      resultDetail: "支持 http://100.x.x.x:18765/usage，如开启 Token 鉴权可在地址后加空格粘贴 Token 或使用 ?token=。",
+      inputTitle: "快照地址",
+      example: "http://100.x.x.x:18765/usage",
+    };
+  }
   if (provider === "zai" || provider === "minimax" || provider === "deepseek") {
     const inputTitle = provider === "minimax" ? "Subscription Key" : "API Key";
     const consoleName = CONSOLE_NAMES[provider]?.[region === "intl" ? 1 : 0];
