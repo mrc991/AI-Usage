@@ -4,7 +4,6 @@ export const LOGO_BASE_NAME: Record<ProviderId, string> = {
   codex: "openai",
   grok: "grok",
   claude: "anthropic",
-  antigravity: "antigravity",
   cursor: "cursor",
   kimi: "kimi",
   copilot: "copilot",

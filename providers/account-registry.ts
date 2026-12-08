@@ -1,7 +1,6 @@
 import * as CodexAccounts from "./codex/accounts";
 import * as GrokAccounts from "./grok/accounts";
 import * as ClaudeAccounts from "./claude/accounts";
-import * as AntigravityAccounts from "./antigravity/accounts";
 import * as CursorAccounts from "./cursor/accounts";
 import * as KimiAccounts from "./kimi/accounts";
 import * as CopilotAccounts from "./copilot/accounts";
@@ -27,11 +26,6 @@ export const ACCOUNT_PROVIDERS = {
     id: "claude",
     list: ClaudeAccounts.listAccounts,
     token: ClaudeAccounts.getProfileAccessToken,
-  },
-  antigravity: {
-    id: "antigravity",
-    list: AntigravityAccounts.listAccounts,
-    token: AntigravityAccounts.getProfileAccessToken,
   },
   cursor: {
     id: "cursor",

@@ -1,4 +1,4 @@
-import type { ProviderId } from "../models";
+import { PROVIDER_IDS, type ProviderId } from "../models";
 import { getAccountProvider } from "../providers/account-registry";
 import { listDemoAccounts } from "./demo";
 
@@ -49,7 +49,7 @@ function resolveAccountLabel(
   const id = String(accountId).trim();
   if (!id) return undefined;
 
-  if (provider) {
+  if (provider && PROVIDER_IDS.includes(provider)) {
     try {
       const found = getAccountProvider(provider)
         .list()
@@ -79,6 +79,7 @@ function records(): RunRecord[] {
             (item) =>
               item?.id &&
               item?.at &&
+              (!item.provider || PROVIDER_IDS.includes(item.provider)) &&
               new Date(item.at).getTime() >= Date.now() - AGE,
           )
           .slice(-MAX)

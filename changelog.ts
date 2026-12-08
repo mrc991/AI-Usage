@@ -6,6 +6,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.1",
+    date: "2026-12-08",
+    changes: [
+      "为遵守 Google 服务条款，移除 Google 相关平台接入、OAuth 客户端凭据、内部接口调用及对应图标/水印素材，保留全部既有界面与小组件样式及其他 10 家平台。",
+      "兼容旧版本升级：读取刷新记录和导入历史加密备份时自动跳过已移除平台的旧条目与偏好键，不影响其余平台账号与小组件配置。",
+    ],
+  },
+  {
     version: "1.9.0",
     date: "2026-10-30",
     changes: [
