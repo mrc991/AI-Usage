@@ -41,3 +41,14 @@
 - 是否已推送远端：否，仅本地提交在功能分支 `feat/remove-antigravity-tos`，待 LC 确认。
 - 跨仓库联动影响：无
 - 可迁移经验：[Cue: 从多平台应用移除某个已上线 Provider 时] -> [Lesson: 除删除注册表与资源外，必须同步排查 `Storage` 持久化消费端（如 `logger.ts`/`LogPage.tsx` 的历史运行记录与 `backup-package.ts` 的旧偏好键），否则升级后读取遗留枚举值会触发 `providerMeta(id)` 空引用崩溃]
+
+## 2026-12-08
+
+- 任务目标：将功能分支 `feat/remove-antigravity-tos`（`1.9.1` 合规清理版本）推送到 GitHub 远端。
+- 分支名：feat/remove-antigravity-tos
+- 修改文件：`log.md`
+- 改动内容与原因：此前尝试合并并直推 `main` 被工作区 pre-tool hook 按规范拦截；经 LC 确认改为仅推送功能分支 `feat/remove-antigravity-tos` 到 `origin`（保留 `main` 不变，待 LC 在 GitHub 审阅合并）。追加本次推送结果记录。
+- 验证命令及结果：`git push -u origin feat/remove-antigravity-tos` 成功；`git ls-remote origin refs/heads/feat/remove-antigravity-tos refs/heads/main` 核验 PASS，远端 `feat/remove-antigravity-tos` 指向 `5af9d69184f1e69299446ec12e97aff059f1eadd` 与本地一致，远端 `main` 仍为 `50de23775a10d1bd9940ce12a3adb6888b4b56b9` 未改动。
+- 是否已推送远端：是，已推送 `origin/feat/remove-antigravity-tos`（`5af9d69`，仓库 `https://github.com/mrc991/AI-Usage`），本条 `log.md` 提交随后同步推送到同一功能分支。
+- 跨仓库联动影响：无
+- 可迁移经验：无
