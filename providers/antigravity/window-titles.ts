@@ -57,7 +57,7 @@ export function quotaPeriod(rawWindow: string, bucketId = ""): QuotaPeriod {
 export function shortQuotaGroupName(name: string): string {
   return name.trim().replace(/\s+/g, " ")
     .replace(/\s+models?$/i, "")
-    .replace(/\s+and\s+/gi, "/")
+    .replace(/\s+(?:and|&)\s+/gi, "/")
     .replace(/\s*\/\s*/g, "/").trim();
 }
 

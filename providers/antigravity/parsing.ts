@@ -3,6 +3,7 @@ import { displayAntigravityPlanLabel } from "./plan-label";
 import {
   quotaPeriod,
   quotaWindowTitle,
+  shortQuotaGroupName,
   sortQuotaWindows,
   type QuotaIdentity,
 } from "./window-titles";
@@ -63,6 +64,17 @@ function parseFraction(value: unknown): number | null {
   return Math.max(0, Math.min(1, percent ? parsed / 100 : parsed));
 }
 
+function parsePercent(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.max(0, Math.min(100, value));
+  }
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value.trim().replace(/%$/, ""));
+    if (Number.isFinite(parsed)) return Math.max(0, Math.min(100, parsed));
+  }
+  return null;
+}
+
 function parseDate(value: unknown): { iso: string | null; ms: number | null } {
   if (typeof value !== "string" && typeof value !== "number") {
     return { iso: null, ms: null };
@@ -113,19 +125,18 @@ function isDisallowedEndpointHost(hostname: string): boolean {
 }
 
 /**
- * 解析个人 agy 快照地址输入，支持：
- * - `http://100.x.x.x:18765/usage`
- * - `http://100.x.x.x:18765/usage <BearerToken>`（空格或换行分隔）
- * - `http://100.x.x.x:18765/usage?token=<BearerToken>`
- * - `http://100.x.x.x:18765/usage#token=<BearerToken>`
- * - 省略协议头的 `100.x.x.x:18765/usage`（自动补 `http://`）
+ * 解析个人 Magpie / agy 快照地址输入，支持：
+ * - `http://100.x.x.x:18765/usage`（agy-usage-bridge Tailscale 桥接）
+ * - `http://100.x.x.x:3425/v1/magpie/quotas`（Magpie 网关只读额度接口）
+ * - 以上地址附带 `<BearerToken>`（空格或换行分隔）、`?token=` 或 `#token=`
+ * - 可选 `#user=<标识>` 用于多 agy-tui 账号场景筛选指定账号
  */
 export function parseBridgeConnectionInput(
   input: string,
 ): BridgeConnectionConfig {
   const trimmed = input.trim();
   if (!trimmed) {
-    throw new Error("请粘贴个人 agy 快照服务地址");
+    throw new Error("请粘贴 Magpie / agy 快照服务地址");
   }
 
   const parts = trimmed.split(/\s+/).filter(Boolean);
@@ -133,8 +144,7 @@ export function parseBridgeConnectionInput(
   const extraParts = parts.slice(1);
   let extraToken: string | null = null;
   if (extraParts.length > 0) {
-    const joined = extraParts.join(" ").trim();
-    extraToken = normalizeToken(joined);
+    extraToken = normalizeToken(extraParts.join(" ").trim());
   }
 
   if (!/^https?:\/\//i.test(rawUrl)) {
@@ -159,17 +169,17 @@ export function parseBridgeConnectionInput(
   }
 
   if (isDisallowedEndpointHost(url.hostname)) {
-    throw new Error("不允许直连 Google 域名，请填写本机 agy 桥接服务的私有地址");
+    throw new Error("不允许直连 Google 域名，请填写本机 Magpie / agy 桥接的私有地址");
   }
 
   if (
     (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
     url.pathname === "/oauth-callback"
   ) {
-    throw new Error("不再支持 Google OAuth 回调地址，请填写个人 agy 快照服务地址");
+    throw new Error("不再支持 Google OAuth 回调地址，请填写 Magpie / agy 私有快照地址");
   }
 
-  // 把 URL 中的 ?token= / #token= 提取为 Bearer Token，避免凭据长期留在 URL 与日志中。
+  // 把 URL 中的 ?token= / #token= 提取为 Bearer Token，保留 #user= 等筛选参数。
   let tokenFromUrl: string | null = null;
   const queryToken = url.searchParams.get("token");
   if (queryToken) {
@@ -189,7 +199,7 @@ export function parseBridgeConnectionInput(
   }
 
   if (!url.pathname || url.pathname === "/") {
-    url.pathname = "/usage";
+    url.pathname = url.port === "3425" ? "/v1/magpie/quotas" : "/usage";
   }
 
   return {
@@ -197,6 +207,21 @@ export function parseBridgeConnectionInput(
     bearerToken: extraToken || tokenFromUrl || null,
     displayHost: url.host,
   };
+}
+
+export function extractAccountSelectorFromUrl(endpointUrl: string): string | null {
+  try {
+    const url = new URL(endpointUrl);
+    const fromQuery = textValue(url.searchParams.get("user") || url.searchParams.get("account"));
+    if (fromQuery) return fromQuery;
+    if (url.hash) {
+      const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
+      return textValue(hashParams.get("user") || hashParams.get("account"));
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
 }
 
 export function parseQuotaSummary(payload: JsonObject): LimitWindow[] {
@@ -286,12 +311,230 @@ export function parseQuotaSummary(payload: JsonObject): LimitWindow[] {
   return sortQuotaWindows(windows);
 }
 
+function normalizeMagpiePeriodToken(raw: string): string {
+  const lower = raw.trim().toLowerCase();
+  if (/^(?:5\s*hours?|5h|five[_ -]?hours?)$/.test(lower)) return "5h";
+  if (/^(?:7\s*days?|7d|weekly|week)$/.test(lower)) return "weekly";
+  if (/^(?:1\s*day|24\s*hours?|1d|daily|day)$/.test(lower)) return "daily";
+  if (/^(?:30\s*days?|monthly|month)$/.test(lower)) return "monthly";
+  const hours = /^(\d+)\s*hours?$/.exec(lower);
+  if (hours) return `${hours[1]}h`;
+  const days = /^(\d+)\s*days?$/.exec(lower);
+  if (days) return `${days[1]}d`;
+  return raw.trim();
+}
+
+function magpieBucketId(groupName: string, periodKey: string): string {
+  const short = shortQuotaGroupName(groupName).toLowerCase();
+  if (short === "gemini") {
+    if (periodKey === "5h") return "gemini-5h";
+    if (periodKey === "weekly") return "gemini-weekly";
+  }
+  if (short === "claude/gpt" || short === "claude & gpt") {
+    if (periodKey === "5h") return "3p-5h";
+    if (periodKey === "weekly") return "3p-weekly";
+  }
+  const slug = quotaKey(short) || "quota";
+  const suffix = quotaKey(periodKey) || "window";
+  return `${slug}-${suffix}`;
+}
+
+function parseMagpieQuotaCard(
+  card: JsonObject,
+  bridge: JsonObject | null,
+): ParsedAgyUsagePayload {
+  const rawWindows = Array.isArray(card.windows) ? card.windows : [];
+  const allObjects = rawWindows
+    .map(asObject)
+    .filter((item): item is JsonObject => item !== null);
+  // Magpie agy-tui 池子窗口带 aside: true；若同时存在单模型窗口，优先只展示池子窗口避免重复。
+  const asideWindows = allObjects.filter((item) => item.aside === true);
+  const chosen = asideWindows.length > 0 ? asideWindows : allObjects;
+
+  const windows: LimitWindow[] = [];
+  const seen = new Set<string>();
+  const usedIds = new Set<string>();
+
+  chosen.forEach((item, index) => {
+    const rawName = textValue(item.name) || "";
+    const parts = rawName.split(/\s*[·|]\s*/).filter(Boolean);
+    const poolFromName = parts.length >= 2 ? parts.slice(0, -1).join(" ") : "";
+    const periodFromName = parts.length >= 2 ? parts[parts.length - 1] : rawName;
+
+    const groupName = textValue(item.pool) || poolFromName || "Quota";
+    const rawWindow = normalizeMagpiePeriodToken(periodFromName);
+    const period = quotaPeriod(rawWindow);
+    const bucketId = magpieBucketId(groupName, period.key || rawWindow);
+    const quota: QuotaIdentity = {
+      groupName,
+      bucketId,
+      window: rawWindow,
+      ...(rawName ? { bucketName: rawName } : {}),
+    };
+
+    const remainingRaw = parsePercent(item.remaining);
+    const usedRaw = parsePercent(item.used);
+    const remainingPercent =
+      remainingRaw != null
+        ? remainingRaw
+        : usedRaw != null
+          ? Math.max(0, 100 - usedRaw)
+          : null;
+    const usedPercent =
+      usedRaw != null
+        ? usedRaw
+        : remainingPercent != null
+          ? Math.max(0, 100 - remainingPercent)
+          : null;
+    const reset = parseDate(
+      firstValue(item, ["resetsAt", "resetTime", "reset_time"]),
+    );
+    if (remainingPercent == null && usedPercent == null && !reset.iso) return;
+
+    const identity = JSON.stringify([bucketId, period.key || index]);
+    if (seen.has(identity)) return;
+    seen.add(identity);
+
+    const base = quotaKey(bucketId) || `magpie_${index}`;
+    let id = `antigravity:${base}`;
+    if (usedIds.has(id)) {
+      id = `antigravity:${base}_${index}`;
+    }
+    usedIds.add(id);
+
+    windows.push({
+      id,
+      name: windowName(period.seconds),
+      label: quotaWindowTitle(quota),
+      usedPercent,
+      remainingPercent,
+      resetAt: reset.iso,
+      resetAtMs: reset.ms,
+      windowSeconds: period.seconds,
+      quota,
+      source: "quota_summary",
+    });
+  });
+
+  if (!windows.length) {
+    const errText =
+      textValue(card.error) ||
+      textValue(card.readError) ||
+      "Magpie agy-tui 响应中没有可用额度窗口";
+    throw new Error(errText);
+  }
+
+  const rawPlan =
+    textValue(firstValue(bridge, ["planLabel", "plan_label", "plan"])) ||
+    textValue(firstValue(card, ["planLabel", "plan_label", "plan"]));
+  const planLabel = displayAntigravityPlanLabel(rawPlan);
+
+  const accountLabel =
+    textValue(
+      firstValue(bridge, ["accountLabel", "account_label", "email", "label"]),
+    ) ||
+    textValue(firstValue(card, ["alias", "email", "user", "name"]));
+
+  const rawFetchedAt =
+    firstValue(card, ["readAt", "asOf", "fetchedAt"]) ??
+    firstValue(bridge, ["fetchedAt", "fetched_at"]);
+  const parsedFetched = parseDate(rawFetchedAt);
+
+  return {
+    windows: sortQuotaWindows(windows),
+    planLabel,
+    accountLabel,
+    fetchedAt: parsedFetched.iso || new Date().toISOString(),
+  };
+}
+
+function extractMagpieCards(raw: unknown): {
+  cards: JsonObject[];
+  bridge: JsonObject | null;
+} | null {
+  if (Array.isArray(raw)) {
+    const cards = raw
+      .map(asObject)
+      .filter((item): item is JsonObject => item !== null && "provider" in item);
+    return cards.length ? { cards, bridge: null } : null;
+  }
+  const obj = asObject(raw);
+  if (!obj) return null;
+  const bridge = asObject(obj.bridge);
+  const list = Array.isArray(obj.data)
+    ? obj.data
+    : Array.isArray(obj.accounts)
+      ? obj.accounts
+      : null;
+  if (list) {
+    const cards = list
+      .map(asObject)
+      .filter((item): item is JsonObject => item !== null && "provider" in item);
+    if (cards.length) return { cards, bridge };
+  }
+  if (typeof obj.provider === "string" && Array.isArray(obj.windows)) {
+    return { cards: [obj], bridge };
+  }
+  return null;
+}
+
+function selectMagpieAgyCard(
+  cards: JsonObject[],
+  selector?: string | null,
+): JsonObject | null {
+  const agyTui = cards.filter(
+    (card) => textValue(card.provider)?.toLowerCase() === "agy-tui",
+  );
+  const agyCli = cards.filter(
+    (card) => textValue(card.provider)?.toLowerCase() === "agy-cli",
+  );
+  const pool = agyTui.length > 0 ? agyTui : agyCli;
+  if (!pool.length) return null;
+  if (selector?.trim()) {
+    const needle = selector.trim().toLowerCase();
+    const matched = pool.find((card) => {
+      const hay = [
+        textValue(card.user),
+        textValue(card.alias),
+        textValue(card.email),
+        textValue(card.name),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(needle);
+    });
+    if (matched) return matched;
+  }
+  return pool[0];
+}
+
 /**
- * 解析官方 `agy usage --output-format json` 输出或 agy-usage-bridge 包装 JSON。
+ * 解析以下合规数据源的额度响应：
+ * 1. Magpie `/v1/magpie/quotas` 或 `magpie quota refresh agy-tui --json`（及 agy-usage-bridge 包装）
+ * 2. 官方 CLI `agy usage --output-format json`（及 agy-usage-bridge 包装）
  */
 export function parseAgyUsagePayload(
-  payload: JsonObject,
+  rawPayload: unknown,
+  options?: { accountSelector?: string | null },
 ): ParsedAgyUsagePayload {
+  const magpie = extractMagpieCards(rawPayload);
+  if (magpie) {
+    const selected = selectMagpieAgyCard(
+      magpie.cards,
+      options?.accountSelector,
+    );
+    if (!selected) {
+      throw new Error("Magpie 返回中未找到 agy-tui 账号额度，请确认已在 Magpie 登录 agy-tui");
+    }
+    return parseMagpieQuotaCard(selected, magpie.bridge);
+  }
+
+  const payload = asObject(rawPayload);
+  if (!payload) {
+    throw new Error("快照响应不是合法 JSON 对象或数组");
+  }
+
   const status = textValue(payload.status);
   if (status && status.toUpperCase() !== "SUCCESS") {
     const detail =
