@@ -99,14 +99,11 @@ function recent(cache: UsageSnapshot | null): boolean {
   return Number.isFinite(time) && Date.now() - time < MIN_LIVE_INTERVAL_MS;
 }
 
-function buildRequestUrl(endpointUrl: string, force: boolean): string {
+function buildRequestUrl(endpointUrl: string): string {
   try {
     const url = new URL(endpointUrl);
     // 清除前端筛选用 hash，避免部分 HTTP 客户端把 fragment 发给服务端。
     url.hash = "";
-    if (force && !url.pathname.includes("/v1/magpie/")) {
-      url.searchParams.set("force", "1");
-    }
     return url.toString();
   } catch {
     return endpointUrl;
@@ -145,22 +142,21 @@ function extractBodyMessage(body: unknown): string | null {
 async function requestBridgeSnapshot(
   endpointUrl: string,
   bearerToken: string | null,
-  force: boolean,
 ): Promise<ParsedAgyUsagePayload> {
   const accountSelector = extractAccountSelectorFromUrl(endpointUrl);
   let response: Response;
   try {
-    response = await fetch(buildRequestUrl(endpointUrl, force), {
+    response = await fetch(buildRequestUrl(endpointUrl), {
       method: "GET",
       headers: buildHeaders(bearerToken),
       timeout: BRIDGE_TIMEOUT_SECONDS,
-      debugLabel: "AntigravityAgyBridge",
+      debugLabel: "AntigravityMagpieGateway",
     });
   } catch (error) {
     const reason =
       error instanceof Error && error.message ? `（${error.message}）` : "";
     throw bridgeError(
-      `无法连接个人 Magpie / agy 快照服务，请检查 Tailscale 与本机服务状态${reason}`,
+      `无法连接 Magpie 网关，请检查 Tailscale 连通性与 Magpie 局域网共享状态${reason}`,
       { code: "network_error" },
     );
   }
@@ -212,7 +208,7 @@ export async function verifyBridgeConnection(
   bearerToken: string | null,
 ): Promise<BridgeVerificationResult> {
   try {
-    const parsed = await requestBridgeSnapshot(endpointUrl, bearerToken, false);
+    const parsed = await requestBridgeSnapshot(endpointUrl, bearerToken);
     return { ok: true, parsed };
   } catch (error) {
     const err = error as BridgeError;
@@ -280,11 +276,7 @@ export async function fetchUsage(options?: {
   const bearerToken = getProfileBearerToken(profile.id);
 
   try {
-    const parsed = await requestBridgeSnapshot(
-      endpointUrl,
-      bearerToken,
-      options?.force === true,
-    );
+    const parsed = await requestBridgeSnapshot(endpointUrl, bearerToken);
     assertCurrentAccountWork(
       currentWork,
       getProfileEndpointUrl(profile.id) === endpointUrl,

@@ -41,13 +41,13 @@ export function authGuideCopy(provider: ProviderId, region: AuthGuideRegion = "c
   if (provider === "antigravity") {
     return {
       kind: "endpoint",
-      openTitle: "连接本机 Magpie agy-tui 快照",
-      openDetail: "通过 Tailscale 访问本机 Magpie agy-tui 桥接服务（:18765/usage）或 Magpie 只读网关（:3425/v1/magpie/quotas），不触碰 Google OAuth。",
+      openTitle: "启用 Magpie 内置只读网关",
+      openDetail: "在已登录 agy-tui 的电脑上打开 Magpie 局域网共享（magpie lan on）并创建只读网关密钥（magpie gateway-key add ai-usage --read-only），无需额外脚本。",
       openLabel: "",
-      resultTitle: "填写快照服务地址",
-      resultDetail: "支持 http://100.x.x.x:18765/usage 或 :3425/v1/magpie/quotas，开启 Token 时在地址后加空格粘贴 Token 或使用 ?token=。",
-      inputTitle: "快照地址",
-      example: "http://100.x.x.x:18765/usage <Token>",
+      resultTitle: "填写 Magpie 网关地址与只读 Key",
+      resultDetail: "支持 http://100.x.x.x:3425 <只读Key>（自动补全 /v1/magpie/quotas）或完整地址，多账号可在地址后附 #user=<标识>。",
+      inputTitle: "Magpie 网关地址",
+      example: "http://100.x.x.x:3425/v1/magpie/quotas <只读Key>",
     };
   }
   if (provider === "zai" || provider === "minimax" || provider === "deepseek") {
