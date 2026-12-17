@@ -6,6 +6,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.5",
+    date: "2026-12-17",
+    changes: [
+      "Antigravity 预置默认 Magpie 网关地址（`http://100.122.155.44:3425/v1/magpie/quotas`，不含任何密钥），手机端可直接粘贴纯只读 Key（`sk-magpie-key-...`）连接，也继续支持粘贴自定义 `地址 + Key`。",
+      "Magpie 网关网络与鉴权报错新增显示实际请求的 `host:port`，方便快速排查旧端口残留或连通性问题。",
+    ],
+  },
+  {
     version: "1.9.4",
     date: "2026-12-17",
     changes: [

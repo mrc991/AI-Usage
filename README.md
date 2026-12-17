@@ -35,7 +35,7 @@ https://raw.githubusercontent.com/mrc991/AI-Usage/main/AI-Usage.scripting
 
 面向 [Scripting App](https://scriptingapp.github.io/) 的非官方多平台 AI 用量应用。把 Codex、Grok、Claude、Antigravity（经 Tailscale 直连 Magpie 内置只读网关）、Cursor、Kimi Code、GitHub Copilot、Z.ai、MiniMax、WorkBuddy 与 DeepSeek 的多账号用量、主屏幕小组件和自动刷新集中在一个应用里。
 
-当前版本：`1.9.4`
+当前版本：`1.9.5`
 
 > 本项目不是 OpenAI、xAI、Anthropic、Google 或 Scripting App 官方产品，与上述平台无隶属或合作关系。
 
@@ -119,7 +119,7 @@ https://raw.githubusercontent.com/mrc991/AI-Usage/main/AI-Usage.scripting
   magpie lan on
   magpie gateway-key add ai-usage --read-only
   ```
-  然后在手机端「添加账号 → Antigravity」粘贴 `http://<Tailscale_IP>:3425 <只读Key>`（自动补全 `/v1/magpie/quotas`；多账号可在地址后附 `#user=<标识>`）即可。
+  然后在手机端「添加账号 → Antigravity」直接粘贴纯只读 Key（自动连接预置默认网关 `http://100.122.155.44:3425/v1/magpie/quotas`），或粘贴自定义 `http://<Tailscale_IP>:3425 <只读Key>`（自动补全 `/v1/magpie/quotas`；多账号可在地址后附 `#user=<标识>`）即可。网络报错会直接展示实际请求的 `host:port`。
 - WorkBuddy 只接入浏览器账户授权，不提供 desktop 本地登录或 API Key 方式；组件采用固定布局，不提供额度窗口选择。
 - DeepSeek 只读取账户余额，不发起模型生成请求；币种按接口返回自动显示，不提供手动设置。
 

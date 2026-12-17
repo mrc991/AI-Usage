@@ -124,8 +124,20 @@ function isDisallowedEndpointHost(hostname: string): boolean {
   return /(?:^|\.)google(?:apis)?\.com$/i.test(hostname);
 }
 
+export const DEFAULT_MAGPIE_GATEWAY_URL =
+  "http://100.122.155.44:3425/v1/magpie/quotas";
+
+function looksLikeBareGatewayKey(value: string): boolean {
+  if (!value || /\s/.test(value)) return false;
+  if (/^https?:\/\//i.test(value)) return false;
+  if (/[/:?#]/.test(value)) return false;
+  if (/^sk-[A-Za-z0-9._-]{12,512}$/i.test(value)) return true;
+  return /^[A-Za-z0-9_-]{24,512}$/.test(value);
+}
+
 /**
  * 解析 Magpie 内置只读网关地址输入，支持：
+ * - 纯只读 Key：`sk-magpie-key-...`（或 `Bearer sk-magpie-key-...`，自动连接默认网关 `DEFAULT_MAGPIE_GATEWAY_URL`，可选附 `#user=<标识>`）
  * - `http://100.x.x.x:3425/v1/magpie/quotas <只读Key>`
  * - `http://100.x.x.x:3425 <只读Key>`（空路径自动补全 `/v1/magpie/quotas`）
  * - 支持空格/换行分隔、?token= 或 #token= 传递密钥，可选 #user=<标识> 区分多 agy-tui 账号
@@ -135,10 +147,40 @@ export function parseBridgeConnectionInput(
 ): BridgeConnectionConfig {
   const trimmed = input.trim();
   if (!trimmed) {
-    throw new Error("请粘贴 Magpie 网关地址（可附空格 + 只读 Key）");
+    throw new Error(
+      "请粘贴 Magpie 只读 Key（默认连接 100.122.155.44:3425），或粘贴完整网关地址 + Key",
+    );
+  }
+
+  const bearerOnly = trimmed.match(
+    /^Bearer\s+([^\s]+)(?:\s+(#(?:user|account)=[^\s]+))?$/i,
+  );
+  if (bearerOnly && looksLikeBareGatewayKey(bearerOnly[1])) {
+    const defaultUrl = new URL(DEFAULT_MAGPIE_GATEWAY_URL);
+    if (bearerOnly[2]) defaultUrl.hash = bearerOnly[2];
+    return {
+      endpointUrl: defaultUrl.toString(),
+      bearerToken: normalizeToken(bearerOnly[1]),
+      displayHost: defaultUrl.host,
+    };
   }
 
   const parts = trimmed.split(/\s+/).filter(Boolean);
+  if (
+    parts.length >= 1 &&
+    parts.length <= 2 &&
+    looksLikeBareGatewayKey(parts[0]) &&
+    (parts.length === 1 || /^#(?:user|account)=[^\s]+$/i.test(parts[1]))
+  ) {
+    const defaultUrl = new URL(DEFAULT_MAGPIE_GATEWAY_URL);
+    if (parts[1]) defaultUrl.hash = parts[1];
+    return {
+      endpointUrl: defaultUrl.toString(),
+      bearerToken: normalizeToken(parts[0]),
+      displayHost: defaultUrl.host,
+    };
+  }
+
   let rawUrl = parts[0] || "";
   const extraParts = parts.slice(1);
   let extraToken: string | null = null;
@@ -160,7 +202,9 @@ export function parseBridgeConnectionInput(
   try {
     url = new URL(rawUrl);
   } catch {
-    throw new Error("快照地址格式无效，请粘贴 http:// 或 https:// 完整地址");
+    throw new Error(
+      "格式无效，请粘贴 Magpie 只读 Key，或 http:// / https:// 网关地址 + Key",
+    );
   }
 
   if (url.protocol !== "http:" && url.protocol !== "https:") {

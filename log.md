@@ -85,3 +85,15 @@
 - 是否已推送远端：随方案 A 授权，本提交随后推送 `origin/feat/antigravity-magpie-gateway-only` 并经 GitHub PR rebase 合并至 `main`。
 - 跨仓库联动影响：已同步还原工作区 `9.tools/infra/DEVICES.md` 中 `LCdeMac-Mini` 关于 `com.lc.agy-usage-bridge` 的备注。
 - 可迁移经验：无
+
+
+## 2026-12-17
+
+- 任务目标：在 `AI-Usage` 中预置默认 Magpie 网关地址 `http://100.122.155.44:3425/v1/magpie/quotas`（不含任何密钥）、支持手机端直接粘贴纯只读 Key 并在网络/鉴权报错中显示实际请求的 `host:port`，升级 `1.9.5` 并经 PR 合并至 GitHub `main`。
+- 分支名：feat/antigravity-default-gateway-1.9.5
+- 修改文件：`providers/antigravity/parsing.ts`、`providers/antigravity/api.ts`、`services/auth-guide.ts`、`services/auth-callback-input.ts`、`script.json`、`changelog.ts`、`README.md`、`AI-Usage.scripting`、`log.md`
+- 改动内容与原因：手机端切换至 Magpie 内置只读网关时，用户无需反复拼接地址，也需在网络报错中直接区分请求目标（如旧端口 `:18765` vs 新端口 `:3425`）。在 `parsing.ts` 增加 `DEFAULT_MAGPIE_GATEWAY_URL` 及纯只读 Key（含 `Bearer <Key>`、可选 `#user=`）识别；在 `api.ts` 为网络与 401/403 报错追加仅含 `host:port` 的目标标识（不回显 Token）；更新引导文案与剪贴板校验，升至 `1.9.5` 并重打 `AI-Usage.scripting`（严格零密钥）。
+- 验证命令及结果：1) Python 打包与静态安全扫描 PASS：`AI-Usage.scripting` 共 241 项（`19283926` 字节）、`zipfile.testzip()` 无损坏、`script.json=1.9.5`、零真实密钥与零 Google 禁止模式命中、全 LF 换行；2) `deno info --json --sloppy-imports` 校验 5 个入口（`index.tsx` 176、`widget.tsx` 159、`intent.tsx` 113、`home_screen_default_ui.tsx` 176、`app_intents.tsx` 113）全 0 错误；3) `deno run` 运行 `verify_195.ts` PASS：覆盖纯 Key / `Bearer Key` / `Key #user=` / 显式 Tailscale 与 LAN 地址解析、无效输入拦截、关闭端口 `127.0.0.1:18765` 报错含 `host:port` 且不泄 Token、直连本机 `127.0.0.1:3425/v1/magpie/quotas` 实时返回 4 个窗口。未在 iOS Scripting 真机跑 UI 渲染与完整 `tsc`。
+- 是否已推送远端：随 LC 回复 `1` 批准，本提交随后推送 `origin/feat/antigravity-default-gateway-1.9.5` 并经 GitHub PR rebase 合并至 `main`。
+- 跨仓库联动影响：无
+- 可迁移经验：无

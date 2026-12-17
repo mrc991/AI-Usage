@@ -134,8 +134,8 @@ export function clipboardPasteError(
     }
     if (provider === "antigravity") {
       return {
-        title: "未读取到网关地址",
-        message: "请先复制 Magpie 网关地址与只读 Key 后再试。",
+        title: "未读取到只读 Key 或网关地址",
+        message: "请先复制 Magpie 只读 Key，或复制网关地址与只读 Key 后再试。",
       };
     }
     return {
@@ -167,11 +167,11 @@ export function clipboardPasteError(
       parseBridgeConnectionInput(value);
     } catch (error) {
       return {
-        title: "网关地址无效",
+        title: "网关地址或密钥无效",
         message:
           error instanceof Error
             ? error.message
-            : "请粘贴有效的 http:// 或 https:// Magpie 网关地址。",
+            : "请粘贴 Magpie 只读 Key，或有效的 http:// / https:// 网关地址。",
       };
     }
   }

@@ -42,12 +42,12 @@ export function authGuideCopy(provider: ProviderId, region: AuthGuideRegion = "c
     return {
       kind: "endpoint",
       openTitle: "启用 Magpie 内置只读网关",
-      openDetail: "在已登录 agy-tui 的电脑上打开 Magpie 局域网共享（magpie lan on）并创建只读网关密钥（magpie gateway-key add ai-usage --read-only），无需额外脚本。",
+      openDetail: "默认网关地址已预置为 100.122.155.44:3425/v1/magpie/quotas。请确认电脑已开启 Magpie 局域网共享（magpie lan on）并创建只读密钥（magpie gateway-key add ai-usage --read-only）。",
       openLabel: "",
-      resultTitle: "填写 Magpie 网关地址与只读 Key",
-      resultDetail: "支持 http://100.x.x.x:3425 <只读Key>（自动补全 /v1/magpie/quotas）或完整地址，多账号可在地址后附 #user=<标识>。",
-      inputTitle: "Magpie 网关地址",
-      example: "http://100.x.x.x:3425/v1/magpie/quotas <只读Key>",
+      resultTitle: "粘贴 Magpie 只读 Key（或自定义地址 + Key）",
+      resultDetail: "直接粘贴纯 sk-magpie-key-... 将自动连接默认网关；如需改用其他地址，可粘贴 http://100.x.x.x:3425 <只读Key>，多账号可附 #user=<标识>。",
+      inputTitle: "只读 Key 或网关地址",
+      example: "sk-magpie-key-... 或 http://100.122.155.44:3425 <只读Key>",
     };
   }
   if (provider === "zai" || provider === "minimax" || provider === "deepseek") {
