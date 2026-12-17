@@ -110,6 +110,15 @@ function buildRequestUrl(endpointUrl: string): string {
   }
 }
 
+function formatRequestTarget(endpointUrl: string): string {
+  try {
+    const url = new URL(endpointUrl);
+    return url.host || "未知地址";
+  } catch {
+    return "未知地址";
+  }
+}
+
 function buildHeaders(bearerToken: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -144,6 +153,7 @@ async function requestBridgeSnapshot(
   bearerToken: string | null,
 ): Promise<ParsedAgyUsagePayload> {
   const accountSelector = extractAccountSelectorFromUrl(endpointUrl);
+  const target = formatRequestTarget(endpointUrl);
   let response: Response;
   try {
     response = await fetch(buildRequestUrl(endpointUrl), {
@@ -154,9 +164,9 @@ async function requestBridgeSnapshot(
     });
   } catch (error) {
     const reason =
-      error instanceof Error && error.message ? `（${error.message}）` : "";
+      error instanceof Error && error.message ? `：${error.message}` : "";
     throw bridgeError(
-      `无法连接 Magpie 网关，请检查 Tailscale 连通性与 Magpie 局域网共享状态${reason}`,
+      `无法连接 Magpie 网关（${target}），请检查 Tailscale 连通性与 Magpie 局域网共享状态${reason}`,
       { code: "network_error" },
     );
   }
@@ -166,7 +176,7 @@ async function requestBridgeSnapshot(
     const detail = extractBodyMessage(body);
     if (response.status === 401 || response.status === 403) {
       throw bridgeError(
-        detail || "快照服务鉴权失败，请检查 Bearer Token 是否正确",
+        detail || `Magpie 网关（${target}）鉴权失败，请检查只读 Key 是否正确`,
         { status: response.status, code: "unauthorized" },
       );
     }
