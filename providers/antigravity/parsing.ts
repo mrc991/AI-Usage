@@ -125,18 +125,17 @@ function isDisallowedEndpointHost(hostname: string): boolean {
 }
 
 /**
- * 解析个人 Magpie / agy 快照地址输入，支持：
- * - `http://100.x.x.x:18765/usage`（agy-usage-bridge Tailscale 桥接）
- * - `http://100.x.x.x:3425/v1/magpie/quotas`（Magpie 网关只读额度接口）
- * - 以上地址附带 `<BearerToken>`（空格或换行分隔）、`?token=` 或 `#token=`
- * - 可选 `#user=<标识>` 用于多 agy-tui 账号场景筛选指定账号
+ * 解析 Magpie 内置只读网关地址输入，支持：
+ * - `http://100.x.x.x:3425/v1/magpie/quotas <只读Key>`
+ * - `http://100.x.x.x:3425 <只读Key>`（空路径自动补全 `/v1/magpie/quotas`）
+ * - 支持空格/换行分隔、?token= 或 #token= 传递密钥，可选 #user=<标识> 区分多 agy-tui 账号
  */
 export function parseBridgeConnectionInput(
   input: string,
 ): BridgeConnectionConfig {
   const trimmed = input.trim();
   if (!trimmed) {
-    throw new Error("请粘贴 Magpie / agy 快照服务地址");
+    throw new Error("请粘贴 Magpie 网关地址（可附空格 + 只读 Key）");
   }
 
   const parts = trimmed.split(/\s+/).filter(Boolean);
@@ -199,7 +198,7 @@ export function parseBridgeConnectionInput(
   }
 
   if (!url.pathname || url.pathname === "/") {
-    url.pathname = url.port === "3425" ? "/v1/magpie/quotas" : "/usage";
+    url.pathname = "/v1/magpie/quotas";
   }
 
   return {

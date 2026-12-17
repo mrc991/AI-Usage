@@ -6,6 +6,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.4",
+    date: "2026-12-17",
+    changes: [
+      "Antigravity 收口为直连 Magpie 内置只读网关（`/v1/magpie/quotas`），不再需要电脑端运行任何自定义桥接脚本或 LaunchAgent；移除仓库内的 `tools/agy-usage-bridge.py`。",
+      "粘贴 `http://<Tailscale_IP>:3425 <只读Key>` 时默认自动补全 `/v1/magpie/quotas`，并精简连接引导文案与错误提示。",
+    ],
+  },
+  {
     version: "1.9.3",
     date: "2026-12-08",
     changes: [

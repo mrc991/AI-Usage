@@ -74,3 +74,14 @@
 - 是否已推送远端：随本次方案 C 授权，本提交随后推送 `origin/feat/magpie-agy-tui-tailscale` 并经 GitHub PR rebase 合并至 `main`。
 - 跨仓库联动影响：无（将在 `9.tools/infra/DEVICES.md` 记录本机 `LCdeMac-Mini` 新增的 Tailscale 桥接端口与回滚命令）
 - 可迁移经验：[Cue: 在 macOS 上用独立 `HOME` 调用官方 `agy` CLI 读取 Magpie `agy-tui` 隔离账号时] -> [Lesson: 必须同时设置 `SSH_CONNECTION="127.0.0.1 0 127.0.0.1 0"`，否则 `agy` 会回退读取系统公共钥匙串而非隔离目录中的凭据文件]
+
+## 2026-12-17
+
+- 任务目标：清除本机自定义 `com.lc.agy-usage-bridge` 常驻服务与配置目录，并将 `AI-Usage` 收口为直连 Magpie 内置只读网关（`/v1/magpie/quotas`），移除仓库内的 `tools/agy-usage-bridge.py`，发版 `1.9.4` 并合并至 `main`。
+- 分支名：feat/antigravity-magpie-gateway-only
+- 修改文件：删除 `tools/agy-usage-bridge.py`；修改 `models.ts`、`services/auth-guide.ts`、`services/auth-callback-input.ts`、`providers/antigravity/{parsing.ts,api.ts}`、`script.json`、`changelog.ts`、`README.md`、`AI-Usage.scripting`、`log.md`。
+- 改动内容与原因：LC 要求本机尽量保持不动，不保留自定义桥接服务和配置目录。已卸载本机 `com.lc.agy-usage-bridge` 并删除 `plist`/`~/.config/agy-usage-bridge`/日志与 `DEVICES.md` 备注；仓库内删除 `tools/agy-usage-bridge.py`，将 Antigravity 引导、错误文案与默认空路径收口为直连 Magpie 内置 `/v1/magpie/quotas`（自动补全路径、移除 `?force=1` 拼接），升至 `1.9.4`。
+- 验证命令及结果：1) Python 归档与静态扫描 PASS：`AI-Usage.scripting` 共 241 项、`testzip()` 无损坏、`script.json=1.9.4`、禁止 Google 模式 0 命中、201 个 `.ts/.tsx` 相对导入 0 断链；2) `deno info --json --sloppy-imports` 5 入口（`index.tsx`/`widget.tsx`/`intent.tsx`/`home_screen_default_ui.tsx`/`app_intents.tsx`）全 0 解析错误；3) Deno 端到端实测直连本机 `http://127.0.0.1:3425`（自动补全 `/v1/magpie/quotas`）PASS，成功解析 4 个实时窗口（Gemini 5h/7d、Claude/GPT 5h/7d）。未在 iOS Scripting 真机跑 UI 渲染与完整 `tsc`。
+- 是否已推送远端：随方案 A 授权，本提交随后推送 `origin/feat/antigravity-magpie-gateway-only` 并经 GitHub PR rebase 合并至 `main`。
+- 跨仓库联动影响：已同步还原工作区 `9.tools/infra/DEVICES.md` 中 `LCdeMac-Mini` 关于 `com.lc.agy-usage-bridge` 的备注。
+- 可迁移经验：无
