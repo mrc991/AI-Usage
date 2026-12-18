@@ -136,10 +136,10 @@ function looksLikeBareGatewayKey(value: string): boolean {
 }
 
 /**
- * 解析 Magpie 内置只读网关地址输入，支持：
- * - 纯只读 Key：`sk-magpie-key-...`（或 `Bearer sk-magpie-key-...`，自动连接默认网关 `DEFAULT_MAGPIE_GATEWAY_URL`，可选附 `#user=<标识>`）
- * - `http://100.x.x.x:3425/v1/magpie/quotas <只读Key>`
- * - `http://100.x.x.x:3425 <只读Key>`（空路径自动补全 `/v1/magpie/quotas`）
+ * 解析 Magpie 内置网关地址输入，支持：
+ * - 纯网关密钥：`sk-magpie-key-...`（或 `Bearer sk-magpie-key-...`，自动连接默认网关 `DEFAULT_MAGPIE_GATEWAY_URL`，可选附 `#user=<标识>`）
+ * - `http://100.x.x.x:3425/v1/magpie/quotas <网关Key>`
+ * - `http://100.x.x.x:3425 <网关Key>`（空路径自动补全 `/v1/magpie/quotas`）
  * - 支持空格/换行分隔、?token= 或 #token= 传递密钥，可选 #user=<标识> 区分多 agy-tui 账号
  */
 export function parseBridgeConnectionInput(
@@ -148,7 +148,7 @@ export function parseBridgeConnectionInput(
   const trimmed = input.trim();
   if (!trimmed) {
     throw new Error(
-      "请粘贴 Magpie 只读 Key（默认连接 100.122.155.44:3425），或粘贴完整网关地址 + Key",
+      "请粘贴 Magpie 网关密钥（默认连接 100.122.155.44:3425），或粘贴完整网关地址 + Key",
     );
   }
 
@@ -203,7 +203,7 @@ export function parseBridgeConnectionInput(
     url = new URL(rawUrl);
   } catch {
     throw new Error(
-      "格式无效，请粘贴 Magpie 只读 Key，或 http:// / https:// 网关地址 + Key",
+      "格式无效，请粘贴 Magpie 网关密钥，或 http:// / https:// 网关地址 + Key",
     );
   }
 
@@ -554,7 +554,7 @@ function selectMagpieAgyCard(
 
 /**
  * 解析以下合规数据源的额度响应：
- * 1. Magpie `/v1/magpie/quotas` 或 `magpie quota refresh agy-tui --json`（及 agy-usage-bridge 包装）
+ * 1. Magpie `/v1/magpie/quotas/refresh`、`/v1/magpie/quotas` 或 `magpie quota refresh agy-tui --json`（及 agy-usage-bridge 包装）
  * 2. 官方 CLI `agy usage --output-format json`（及 agy-usage-bridge 包装）
  */
 export function parseAgyUsagePayload(

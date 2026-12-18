@@ -41,13 +41,13 @@ export function authGuideCopy(provider: ProviderId, region: AuthGuideRegion = "c
   if (provider === "antigravity") {
     return {
       kind: "endpoint",
-      openTitle: "启用 Magpie 内置只读网关",
-      openDetail: "默认网关地址已预置为 100.122.155.44:3425/v1/magpie/quotas。请确认电脑已开启 Magpie 局域网共享（magpie lan on）并创建只读密钥（magpie gateway-key add ai-usage --read-only）。",
+      openTitle: "启用 Magpie 内置网关",
+      openDetail: "默认网关地址已预置为 100.122.155.44:3425/v1/magpie/quotas。请在电脑开启局域网共享（magpie lan on）并创建完整权限密钥（magpie gateway-key add ai-usage，可配合 magpie gateway-key mcp <id> none 关闭 MCP）以支持实时刷新；旧 --read-only 密钥仍兼容（自动回退读缓存）。",
       openLabel: "",
-      resultTitle: "粘贴 Magpie 只读 Key（或自定义地址 + Key）",
-      resultDetail: "直接粘贴纯 sk-magpie-key-... 将自动连接默认网关；如需改用其他地址，可粘贴 http://100.x.x.x:3425 <只读Key>，多账号可附 #user=<标识>。",
-      inputTitle: "只读 Key 或网关地址",
-      example: "sk-magpie-key-... 或 http://100.122.155.44:3425 <只读Key>",
+      resultTitle: "粘贴 Magpie 网关密钥（或自定义地址 + Key）",
+      resultDetail: "直接粘贴纯 sk-magpie-key-... 将自动连接默认网关；如需改用其他地址，可粘贴 http://100.x.x.x:3425 <网关Key>，多账号可附 #user=<标识>。",
+      inputTitle: "网关密钥或网关地址",
+      example: "sk-magpie-key-... 或 http://100.122.155.44:3425 <网关Key>",
     };
   }
   if (provider === "zai" || provider === "minimax" || provider === "deepseek") {

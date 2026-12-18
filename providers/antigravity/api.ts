@@ -2,6 +2,7 @@ import {
   assertCurrentAccountWork,
   captureAccountWork,
 } from "../../services/account-work-guard";
+import { writeLog } from "../../services/logger";
 import { fetch, Response } from "scripting";
 import {
   getProfileBearerToken,
@@ -15,7 +16,6 @@ import {
   asObject,
   extractAccountSelectorFromUrl,
   parseAgyUsagePayload,
-  type JsonObject,
   type ParsedAgyUsagePayload,
 } from "./parsing";
 import type { UsageErrorCode, UsageResult, UsageSnapshot } from "./types";
@@ -24,6 +24,9 @@ const CACHE_KEY = "ai_usage_antigravity_cache_v1";
 const MIN_LIVE_INTERVAL_MS = 3 * 60_000;
 // agy usage --json 冷查询通常需要数秒至十余秒，给足超时时间以匹配本机 CLI 耗时。
 const BRIDGE_TIMEOUT_SECONDS = 50;
+const MAGPIE_QUOTAS_PATH = "/v1/magpie/quotas";
+const MAGPIE_QUOTAS_REFRESH_PATH = "/v1/magpie/quotas/refresh";
+const MAGPIE_AGY_PROVIDER = "agy-tui";
 
 type BridgeError = Error & { status?: number; code?: UsageErrorCode };
 
@@ -99,9 +102,63 @@ function recent(cache: UsageSnapshot | null): boolean {
   return Number.isFinite(time) && Date.now() - time < MIN_LIVE_INTERVAL_MS;
 }
 
-function buildRequestUrl(endpointUrl: string): string {
+function normalizedPathname(pathname: string): string {
+  return pathname.replace(/\/+$/, "");
+}
+
+export function isMagpieQuotasEndpoint(endpointUrl: string): boolean {
   try {
     const url = new URL(endpointUrl);
+    const pathname = normalizedPathname(url.pathname);
+    return (
+      pathname === MAGPIE_QUOTAS_PATH ||
+      pathname === MAGPIE_QUOTAS_REFRESH_PATH
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function buildMagpieRefreshUrl(
+  endpointUrl: string,
+  accountSelector?: string | null,
+): string | null {
+  try {
+    const url = new URL(endpointUrl);
+    const pathname = normalizedPathname(url.pathname);
+    if (
+      pathname !== MAGPIE_QUOTAS_PATH &&
+      pathname !== MAGPIE_QUOTAS_REFRESH_PATH
+    ) {
+      return null;
+    }
+    const selector =
+      accountSelector !== undefined
+        ? accountSelector
+        : extractAccountSelectorFromUrl(endpointUrl);
+    url.pathname = MAGPIE_QUOTAS_REFRESH_PATH;
+    url.searchParams.set("provider", MAGPIE_AGY_PROVIDER);
+    if (selector && selector.trim()) {
+      url.searchParams.set("user", selector.trim());
+    }
+    // 清除前端筛选用 hash，避免部分 HTTP 客户端把 fragment 发给服务端。
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function buildMagpieGetUrl(endpointUrl: string): string {
+  try {
+    const url = new URL(endpointUrl);
+    const pathname = normalizedPathname(url.pathname);
+    if (
+      pathname === MAGPIE_QUOTAS_PATH ||
+      pathname === MAGPIE_QUOTAS_REFRESH_PATH
+    ) {
+      url.pathname = MAGPIE_QUOTAS_PATH;
+    }
     // 清除前端筛选用 hash，避免部分 HTTP 客户端把 fragment 发给服务端。
     url.hash = "";
     return url.toString();
@@ -148,19 +205,51 @@ function extractBodyMessage(body: unknown): string | null {
   return null;
 }
 
-async function requestBridgeSnapshot(
-  endpointUrl: string,
+function httpResponseError(
+  status: number,
+  body: unknown,
+  target: string,
+): BridgeError {
+  const detail = extractBodyMessage(body);
+  if (status === 401 || status === 403) {
+    const base = `Magpie 网关（${target}）鉴权失败，请检查网关密钥是否正确`;
+    return bridgeError(detail ? `${base}：${detail}` : base, {
+      status,
+      code: "unauthorized",
+    });
+  }
+  if (status === 429) {
+    return bridgeError(
+      detail
+        ? `Magpie 网关（${target}）请求过于频繁：${detail}`
+        : `Magpie 网关（${target}）请求过于频繁，请稍后重试`,
+      {
+        status,
+        code: "rate_limited",
+      },
+    );
+  }
+  return bridgeError(
+    detail
+      ? `Magpie 网关（${target}）返回错误 HTTP ${status}：${detail}`
+      : `Magpie 网关（${target}）返回错误 HTTP ${status}`,
+    { status, code: "http_error" },
+  );
+}
+
+async function sendBridgeRequest(
+  url: string,
+  method: "GET" | "POST",
   bearerToken: string | null,
-): Promise<ParsedAgyUsagePayload> {
-  const accountSelector = extractAccountSelectorFromUrl(endpointUrl);
-  const target = formatRequestTarget(endpointUrl);
-  let response: Response;
+  target: string,
+  debugLabel: string,
+): Promise<Response> {
   try {
-    response = await fetch(buildRequestUrl(endpointUrl), {
-      method: "GET",
+    return await fetch(url, {
+      method,
       headers: buildHeaders(bearerToken),
       timeout: BRIDGE_TIMEOUT_SECONDS,
-      debugLabel: "AntigravityMagpieGateway",
+      debugLabel,
     });
   } catch (error) {
     const reason =
@@ -170,26 +259,64 @@ async function requestBridgeSnapshot(
       { code: "network_error" },
     );
   }
+}
+
+async function requestBridgeSnapshot(
+  endpointUrl: string,
+  bearerToken: string | null,
+  profileId?: string | null,
+): Promise<ParsedAgyUsagePayload> {
+  const accountSelector = extractAccountSelectorFromUrl(endpointUrl);
+  const target = formatRequestTarget(endpointUrl);
+  const refreshUrl = buildMagpieRefreshUrl(endpointUrl, accountSelector);
+
+  let response: Response;
+  if (refreshUrl) {
+    response = await sendBridgeRequest(
+      refreshUrl,
+      "POST",
+      bearerToken,
+      target,
+      "AntigravityMagpieGatewayRefresh",
+    );
+    if (
+      response.status === 403 ||
+      response.status === 404 ||
+      response.status === 405
+    ) {
+      if (response.status === 403) {
+        writeLog({
+          level: "warning",
+          source: "app",
+          category: "refresh",
+          event: "antigravity_magpie_refresh_readonly_fallback",
+          provider: "antigravity",
+          accountId: profileId ?? undefined,
+          status: 403,
+          message: `Magpie 网关（${target}）当前密钥可能为只读，无法触发电脑端实时刷新，已自动回退读取 Magpie 缓存`,
+        });
+      }
+      response = await sendBridgeRequest(
+        buildMagpieGetUrl(endpointUrl),
+        "GET",
+        bearerToken,
+        target,
+        "AntigravityMagpieGateway",
+      );
+    }
+  } else {
+    response = await sendBridgeRequest(
+      buildMagpieGetUrl(endpointUrl),
+      "GET",
+      bearerToken,
+      target,
+      "AntigravityMagpieGateway",
+    );
+  }
 
   const body = await parseJsonBody(response);
   if (!response.ok) {
-    const detail = extractBodyMessage(body);
-    if (response.status === 401 || response.status === 403) {
-      throw bridgeError(
-        detail || `Magpie 网关（${target}）鉴权失败，请检查只读 Key 是否正确`,
-        { status: response.status, code: "unauthorized" },
-      );
-    }
-    if (response.status === 429) {
-      throw bridgeError(detail || "快照服务请求过于频繁，请稍后重试", {
-        status: response.status,
-        code: "rate_limited",
-      });
-    }
-    throw bridgeError(
-      detail || `快照服务返回错误 HTTP ${response.status}`,
-      { status: response.status, code: "http_error" },
-    );
+    throw httpResponseError(response.status, body, target);
   }
 
   if (body == null) {
@@ -286,7 +413,11 @@ export async function fetchUsage(options?: {
   const bearerToken = getProfileBearerToken(profile.id);
 
   try {
-    const parsed = await requestBridgeSnapshot(endpointUrl, bearerToken);
+    const parsed = await requestBridgeSnapshot(
+      endpointUrl,
+      bearerToken,
+      profile.id,
+    );
     assertCurrentAccountWork(
       currentWork,
       getProfileEndpointUrl(profile.id) === endpointUrl,

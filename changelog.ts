@@ -6,6 +6,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.6",
+    date: "2026-12-18",
+    changes: [
+      "Antigravity 刷新（手动刷新、小组件刷新、快捷指令刷新及连接验证）优先调用 Magpie 原生实时刷新端点 `POST /v1/magpie/quotas/refresh?provider=agy-tui`（支持自动透传 `user` 参数），实现手机端刷新同步触发电脑端 Magpie 刷新 `agy-tui` 用量并直接返回最新结果。",
+      "兼容旧 `--read-only` 密钥与自定义快照地址：当 `POST` 返回 `403`/`404`/`405` 时自动平滑回退至 `GET /v1/magpie/quotas` 读取 Magpie 缓存（`403` 时写入脱敏提醒日志），`401` 与网络错误仍直接报错并显示 `host:port`。",
+      "更新连接引导与文档，说明使用 `full` 权限网关密钥（可配合 `magpie gateway-key mcp <id> none` 关闭 MCP）启用实时刷新，且既有已绑定账号无需重新配置。",
+    ],
+  },
+  {
     version: "1.9.5",
     date: "2026-12-17",
     changes: [
