@@ -115,10 +115,10 @@ export const PROVIDER_META: Record<ProviderId, ProviderMeta> = {
   antigravity: {
     id: "antigravity",
     title: "Antigravity",
-    connectTitle: "连接 Magpie 只读网关",
-    subtitle: "经 Tailscale 直连本机 Magpie 内置 /v1/magpie/quotas 读取 agy-tui 额度（零额外脚本、零 Google OAuth）。",
+    connectTitle: "连接 Magpie 网关",
+    subtitle: "经 Tailscale 直连本机 Magpie 网关实时刷新 agy-tui 额度（零额外脚本、零 Google OAuth）。",
     accent: "#3B82F6",
-    pastePlaceholder: "http://100.x.x.x:3425/v1/magpie/quotas <只读Key>",
+    pastePlaceholder: "http://100.x.x.x:3425/v1/magpie/quotas <网关Key>",
     capabilities: { widget: true },
   },
   cursor: {

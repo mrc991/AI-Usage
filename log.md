@@ -97,3 +97,14 @@
 - 是否已推送远端：随 LC 回复 `1` 批准，本提交随后推送 `origin/feat/antigravity-default-gateway-1.9.5` 并经 GitHub PR rebase 合并至 `main`。
 - 跨仓库联动影响：无
 - 可迁移经验：无
+
+## 2026-12-18
+
+- 任务目标：升级 `AI-Usage` 至 `1.9.6`，让手机端刷新 Antigravity（手动刷新、小组件刷新、快捷指令刷新及连接验证）优先调用 Magpie 原生实时刷新端点 `POST /v1/magpie/quotas/refresh?provider=agy-tui` 同步触发电脑端 `agy-tui` 刷新，并对旧 `--read-only` 密钥（403）或不支持地址（404/405）自动平滑回退到 `GET /v1/magpie/quotas`。
+- 分支名：feat/antigravity-magpie-live-refresh-1.9.6
+- 修改文件：`providers/antigravity/api.ts`、`providers/antigravity/parsing.ts`、`models.ts`、`services/auth-guide.ts`、`services/auth-callback-input.ts`、`script.json`、`changelog.ts`、`README.md`、`AI-Usage.scripting`、`log.md`
+- 改动内容与原因：Magpie 对 `agy-tui` 标记了 `readDeferred: true, readWhenAsked: true`，仅调用 `GET /v1/magpie/quotas` 只返回上次缓存。在 `providers/antigravity/api.ts` 新增 `isMagpieQuotasEndpoint`、`buildMagpieRefreshUrl`、`buildMagpieGetUrl`，对 `/v1/magpie/quotas`（含尾斜杠或 `/refresh`）优先发 `POST /v1/magpie/quotas/refresh?provider=agy-tui`（有 `accountSelector` 时附带 `&user=<标识>` 并清除 `hash`）；`2xx` 直接解析返回 JSON；`403`/`404`/`405` 自动回退 `GET /v1/magpie/quotas`（`403` 时调用 `writeLog` 记录脱敏 `warning` 日志，不输出 Token）；`401`/网络错误/`429`/`5xx` 直接按既有错误逻辑报错并附带 `host:port`；非 Magpie 地址直发 `GET`。保持 `DEFAULT_MAGPIE_GATEWAY_URL` 不变确保手机端既有账号无需重新绑定；同步更新文案、版本 `1.9.6`、更新日志并重打 `AI-Usage.scripting`。
+- 验证命令及结果：1) Python 打包与静态安全扫描 PASS：`AI-Usage.scripting` 共 241 项（与原包结构一致，`19286140` 字节，不含 `.gemini-task` 与 `log.md`）、`zipfile.testzip()` 无损坏、`script.json=1.9.6`、禁止 Google 域名/凭据与真实密钥 0 命中、201 个 `.ts/.tsx` 相对导入 0 断链、全 LF 换行、其余 10 家 `providers/` 0 改动；2) `deno info --json --sloppy-imports` 检查 5 个入口（`index.tsx` 175、`widget.tsx` 158、`intent.tsx` 112、`home_screen_default_ui.tsx` 175、`app_intents.tsx` 112）全 0 本地解析错误；3) `deno run` 进程内 Mock 测试 PASS（覆盖 6 组 URL 构造、`POST 200` 直出、`POST 403/404/405 -> GET 200` 回退及脱敏 `warning` 日志、`POST 401/500`/网络错误直报含 `host:port`、非 Magpie 地址直发 `GET`）；4) 宿主环境实测 `verifyBridgeConnection("http://127.0.0.1:3425/v1/magpie/quotas", null)` PASS：触发 `POST /v1/magpie/quotas/refresh?provider=agy-tui` 后本机 Magpie `agy-tui` 的 `readAt` 由 `11:52:47` 实时推进至 `12:08:32`，并解析出 4 个窗口（Gemini 5h/7d、Claude/GPT 5h/7d）；同时验证 `http://100.122.155.44:3425/v1/magpie/quotas/refresh?provider=agy-tui` 端口可达（无 Key 返回 401）。未在 iOS Scripting 真机运行 UI 渲染与完整 `tsc`。
+- 是否已推送远端：否，仅本地提交在功能分支 `feat/antigravity-magpie-live-refresh-1.9.6`，待 LC 确认推送/合并。
+- 跨仓库联动影响：无
+- 可迁移经验：[Cue: 为依赖只读回退的网关接口升级 POST 实时刷新时] -> [Lesson: 仅对 `403`/`404`/`405` 回退 `GET`，绝不对 `401` 回退（避免掩盖无效密钥），且回退 `GET` 前须将 `/refresh` 规范回基础查询路径并清 `hash`]
