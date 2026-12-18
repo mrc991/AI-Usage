@@ -108,3 +108,5 @@
 - 是否已推送远端：否，仅本地提交在功能分支 `feat/antigravity-magpie-live-refresh-1.9.6`，待 LC 确认推送/合并。
 - 跨仓库联动影响：无
 - 可迁移经验：[Cue: 为依赖只读回退的网关接口升级 POST 实时刷新时] -> [Lesson: 仅对 `403`/`404`/`405` 回退 `GET`，绝不对 `401` 回退（避免掩盖无效密钥），且回退 `GET` 前须将 `/refresh` 规范回基础查询路径并清 `hash`]
+
+推送与合并：随 LC 回复 `A` 批准，推送 `origin/feat/antigravity-magpie-live-refresh-1.9.6` 并经 GitHub PR rebase 合并至 `main`。
